@@ -104,7 +104,14 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return unauthorizedResponse(exchange, "令牌验证失败");
         }
 
-        return chain.filter(exchange);
+        ServerHttpRequest mutableRequest = request.mutate()
+                .headers(headers -> {
+                    headers.set("X-User-Id", userId);
+                    headers.set("X-User-Identity", String.valueOf(user.getIdentity()));
+                    headers.set("X-User-Key", userKey);
+                })
+                .build();
+        return chain.filter(exchange.mutate().request(mutableRequest).build());
     }
 
     /**

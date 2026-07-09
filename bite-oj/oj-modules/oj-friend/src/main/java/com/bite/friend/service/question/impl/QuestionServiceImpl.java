@@ -6,6 +6,9 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bite.common.core.constants.Constants;
 import com.bite.common.core.domain.TableDataInfo;
+import com.bite.common.core.enums.ResultCode;
+import com.bite.common.security.exception.ServiceException;
+import com.bite.friend.domain.ai.vo.AiQuestionContextVO;
 import com.bite.friend.domain.exam.vo.ExamVO;
 import com.bite.friend.domain.question.Question;
 import com.bite.friend.domain.question.dto.QuestionQueryDTO;
@@ -124,6 +127,17 @@ public class QuestionServiceImpl implements IQuestionService {
             questionCacheManager.refreshCache();
         }
         return questionCacheManager.nextQuestion(questionId).toString();
+    }
+
+    @Override
+    public AiQuestionContextVO aiQuestionContext(Long questionId) {
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
+        }
+        AiQuestionContextVO contextVO = new AiQuestionContextVO();
+        BeanUtil.copyProperties(question, contextVO);
+        return contextVO;
     }
 
     private void refreshQuestion() {

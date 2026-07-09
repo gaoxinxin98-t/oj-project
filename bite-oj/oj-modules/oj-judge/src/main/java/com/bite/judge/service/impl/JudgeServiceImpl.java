@@ -139,5 +139,6 @@ public class JudgeServiceImpl implements IJudgeService {
                 .isNull(judgeSubmitDTO.getExamId() == null, UserSubmit::getExamId)
                 .eq(judgeSubmitDTO.getExamId() != null, UserSubmit::getExamId, judgeSubmitDTO.getExamId()));
         userSubmitMapper.insert(userSubmit);
+        userQuestionResultVO.setSubmitId(userSubmit.getSubmitId());
     }
 }

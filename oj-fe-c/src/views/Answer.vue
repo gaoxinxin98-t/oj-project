@@ -8,6 +8,19 @@
           @finish="handleCountdownFinish" title="距离竞赛结束还有:" :value="new Date(examEndTime)" />
       </div>
       <div class="group_2">
+        <el-button v-if="!examId" :icon="ChatDotRound" type="success" plain @click="openAiExplain">AI解释</el-button>
+        <el-dropdown v-if="!examId" trigger="click" @command="openAiHint">
+          <el-button :icon="MagicStick" type="warning" plain>
+            AI提示
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item :command="1">提示1</el-dropdown-item>
+              <el-dropdown-item :command="2">提示2</el-dropdown-item>
+              <el-dropdown-item :command="3">提示3</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <el-button type="primary" plain @click="submitQuestion">提交代码</el-button>
       </div>
       <span class="ide-back" @click="goBack()">返回</span>
@@ -70,6 +83,10 @@
                 </div>
                 <span class="error-text" v-if="userQuestionResultVO.pass === 0">异常信息：{{
                   userQuestionResultVO.exeMessage }}</span>
+                <el-button v-if="!examId && userQuestionResultVO.pass === 0" class="ai-analyze-btn" type="success" plain
+                  :icon="ChatLineRound" @click="openAiAnalyze">
+                  分析错误
+                </el-button>
                 <el-table v-if="userQuestionResultVO.userExeResultList && userQuestionResultVO.userExeResultList.length > 0"
                   :data="userQuestionResultVO.userExeResultList">
                   <el-table-column prop="input" label="输入" />
@@ -82,25 +99,29 @@
         </div>
       </div>
     </div>
+    <ai-assistant ref="aiAssistantRef"></ai-assistant>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref } from "vue"
 import codeEditor from "@/components/CodeEditor.vue"
-import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
+import AiAssistant from "@/components/AiAssistant.vue"
+import { ArrowLeft, ArrowRight, ChatDotRound, ChatLineRound, MagicStick } from '@element-plus/icons-vue'
 import { useRoute } from "vue-router"
 import { getQuestionDetailService, preQuestionService, nextQuestionService, getQuestionResultService } from "@/apis/question"
 import router from "@/router"
 import { examNextQuestionService, examPreQuestionService, getExamFirstQuestionService } from "@/apis/exam"
 import { ElMessage } from "element-plus"
 import { userSubmitService } from "@/apis/user"
+import { analyzeSubmissionService, explainQuestionService, hintQuestionService } from "@/apis/ai"
 
 function goBack() {
   router.go(-1);
 }
 const questionDetail = reactive({})
 const defaultCodeRef = ref()
+const aiAssistantRef = ref()
 
 let questionId = useRoute().query.questionId
 let examId = useRoute().query.examId
@@ -163,6 +184,7 @@ function handleEditorContent(content) {
 
 const userQuestionResultVO = ref({
   pass: 2,  //默认值为2，未提交代码
+  submitId: '',
   exeMessage: '',
   userExeResultList: [],
 })
@@ -199,6 +221,31 @@ async function getQuestionResult() {
   if (userQuestionResultVO.value.pass !== 3) {
     stopPolling();
   }
+}
+
+function openAiExplain() {
+  aiAssistantRef.value.open({
+    title: "AI解释",
+    request: () => explainQuestionService(questionId),
+  })
+}
+
+function openAiHint(level) {
+  aiAssistantRef.value.open({
+    title: `AI提示${level}`,
+    request: () => hintQuestionService(questionId, level),
+  })
+}
+
+function openAiAnalyze() {
+  if (!userQuestionResultVO.value.submitId) {
+    ElMessage.warning("请等待本次提交结果生成后再分析")
+    return
+  }
+  aiAssistantRef.value.open({
+    title: "AI错误分析",
+    request: () => analyzeSubmissionService(questionId, userQuestionResultVO.value.submitId),
+  })
 }
 
 </script>
@@ -249,6 +296,12 @@ async function getQuestionResult() {
     }
 
     .group_2 {}
+
+    .group_2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
     .group_3 {
       cursor: pointer;
@@ -472,6 +525,10 @@ async function getQuestionResult() {
             background: #f7f7f7;
             border-left: 2px solid red;
             width: 95%;
+          }
+
+          .ai-analyze-btn {
+            margin: 10px 0 10px 0;
           }
 
           .text-wrapper_2 {

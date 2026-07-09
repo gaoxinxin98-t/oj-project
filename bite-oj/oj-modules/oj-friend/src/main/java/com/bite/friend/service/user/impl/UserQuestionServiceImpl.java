@@ -1,5 +1,6 @@
 package com.bite.friend.service.user.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
@@ -16,6 +17,7 @@ import com.bite.common.core.enums.QuestionResType;
 import com.bite.common.core.enums.ResultCode;
 import com.bite.common.core.utils.ThreadLocalUtil;
 import com.bite.common.security.exception.ServiceException;
+import com.bite.friend.domain.ai.vo.AiSubmissionContextVO;
 import com.bite.friend.domain.question.Question;
 import com.bite.friend.domain.question.QuestionCase;
 import com.bite.friend.domain.question.es.QuestionES;
@@ -82,6 +84,7 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
         if (userSubmit == null) {
             resultVO.setPass(QuestionResType.IN_JUDGE.getValue());
         } else {
+            resultVO.setSubmitId(userSubmit.getSubmitId());
             resultVO.setPass(userSubmit.getPass());
             resultVO.setExeMessage(userSubmit.getExeMessage());
             if (StrUtil.isNotEmpty(userSubmit.getCaseJudgeRes())) {
@@ -89,6 +92,21 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
             }
         }
         return resultVO;
+    }
+
+    @Override
+    public AiSubmissionContextVO aiSubmissionContext(Long questionId, Long submissionId) {
+        Long userId = ThreadLocalUtil.get(Constants.USER_ID, Long.class);
+        UserSubmit userSubmit = userSubmitMapper.selectOne(new LambdaQueryWrapper<UserSubmit>()
+                .eq(UserSubmit::getSubmitId, submissionId)
+                .eq(UserSubmit::getQuestionId, questionId)
+                .eq(UserSubmit::getUserId, userId));
+        if (userSubmit == null) {
+            throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
+        }
+        AiSubmissionContextVO contextVO = new AiSubmissionContextVO();
+        BeanUtil.copyProperties(userSubmit, contextVO);
+        return contextVO;
     }
 
     private JudgeSubmitDTO assembleJudgeSubmitDTO(UserSubmitDTO submitDTO) {
