@@ -1,0 +1,36 @@
+server:
+  port: 19110
+
+spring:
+  application:
+    name: oj-ai-service
+  ai:
+    deepseek:
+      api-key: ${OJ_AI_API_KEY:}
+      base-url: ${OJ_AI_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${OJ_AI_MODEL:deepseek-chat}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+oj:
+  ai:
+    enabled: true
+    user-enabled: true
+    exam-enabled: false
+    provider: deepseek
+    model: ${OJ_AI_MODEL:deepseek-chat}
+    timeout-seconds: 30
+    max-input-code-length: 12000
+    context:
+      friend-base-url: ${OJ_FRIEND_BASE_URL:http://127.0.0.1:19090/friend}
+      internal-token: ${OJ_AI_INTERNAL_TOKEN:}
+    rate-limit:
+      enabled: true
+      user-per-minute: 5
+      ip-per-minute: 20
