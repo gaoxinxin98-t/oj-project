@@ -1,61 +1,151 @@
-# CentOS 服务器中间件部署 + 本地运行 OJ 项目教程
+# CentOS 服务器 MySQL + 低资源中间件 + 本地运行 OJ 项目
 
-本文档适用于这个项目的当前运行方式：
+本文档适合你现在的目标：
 
-- 服务器只运行中间件：MySQL、Redis、Nacos、RabbitMQ、Elasticsearch、可选 XXL-JOB。
-- 本地运行后端 Spring Boot 服务和前端 Vue 项目。
-- 不把 `oj-gateway`、`oj-system`、`oj-friend`、`oj-job`、`oj-judge` 打包部署到服务器。
+- MySQL 放服务器，业务库 `bitoj` 也在服务器。
+- 本地电脑运行后端 Spring Boot 服务和前端 Vue 项目。
+- 2核2G 服务器只常驻必要中间件，避免 SSH 卡死。
+- 为了完成项目，不追求完整生产部署，优先追求能稳定演示、能开发、能交付。
 
-项目关键点：
+一句话结论：**MySQL 可以放服务器；真正应该省的是 Elasticsearch、XXL-JOB、RabbitMQ 的常驻资源。**
 
-- 后端服务读取本地 `bootstrap.yml`，再从 Nacos 拉取配置。
-- 当前 profile 是 `local`，所以 Nacos 里的 Data ID 必须是 `oj-xxx-local.yaml`。
-- 前端 Vite 代理已经指向本地网关 `127.0.0.1:19090`，一般不用改前端。
+## 0. 推荐取舍
 
-## 1. 服务器端口
+2核2G 服务器推荐这样分配：
 
-云服务器安全组和 CentOS 防火墙都要放行。建议安全组只允许你的本机公网 IP 访问这些端口。
+```text
+本地电脑常驻：
+  Java 后端: oj-gateway / oj-system / oj-friend
+  前端: oj-fe-b / oj-fe-c
+
+服务器常驻：
+  MySQL: bitoj 业务库 + Nacos 元数据
+  Nacos: 配置中心和注册中心
+  Redis: 缓存和登录态
+
+服务器按需启动：
+  RabbitMQ: 需要在线判题时再开
+  Elasticsearch: 需要题目搜索/同步索引时再开
+  XXL-JOB: 需要定时任务时再开
+```
+
+可以放到本地来减轻服务器的组件：
+
+| 组件 | 建议 | 原因 |
+| --- | --- | --- |
+| Elasticsearch | 最适合放本地或按需启动 | 最吃内存，2核2G 常驻很容易拖慢服务器 |
+| XXL-JOB | 可以不启动或放本地 | 第一期一般不是核心功能 |
+| RabbitMQ | 可以按需启动 | 只有判题链路需要它 |
+| Nacos | 可以放服务器 | 体量还能接受，注意限制 JVM 内存 |
+| MySQL | 可以放服务器 | 比 ES 更适合常驻，但要限制内存 |
+| Redis | 可以放服务器 | 资源占用小 |
+
+如果你说的“全部放服务器”包括后端 5 个 Spring Boot 服务和前端，也不推荐。2核2G 同时跑 MySQL、Nacos、Redis、RabbitMQ、ES、XXL-JOB、5 个 Java 服务，基本会再次 SSH 卡死。为了完成项目，建议只把中间件放服务器，业务服务继续本地跑。
+
+## 1. 服务器卡死时先救机器
+
+如果 SSH 能连通但一直没有登录界面，或者 shell 打字很慢，优先从阿里云控制台用 VNC/Workbench 进入服务器。
+
+先停最重的服务：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose stop elasticsearch xxl-job
+sudo docker update --restart=no oj-elasticsearch oj-xxl-job
+```
+
+如果暂时不需要判题，再停 RabbitMQ：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose stop rabbitmq
+sudo docker update --restart=no oj-rabbitmq
+```
+
+如果仍然卡，先停整个 Docker，让服务器恢复：
+
+```bash
+sudo systemctl stop docker
+free -h
+top
+```
+
+恢复后只启动最小组合：
+
+```bash
+sudo systemctl start docker
+cd /opt/oj-middleware
+sudo docker compose up -d mysql nacos redis
+sudo docker ps
+```
+
+## 2. 增加 Swap，防止内存打满
+
+2核2G 建议加 2G swap。swap 不能让服务变快，但能降低 OOM 和 SSH 卡死概率。
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+```
+
+如果 `fallocate` 失败，用这个替代：
+
+```bash
+sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+```
+
+## 3. 服务器端口
+
+云服务器安全组建议按需放行这些端口。不要把 MySQL、Redis、RabbitMQ 暴露给所有公网 IP。
+
+默认需要：
 
 | 端口 | 用途 |
 | --- | --- |
+| 3306 | MySQL，业务服务本地连接服务器数据库 |
 | 8848 | Nacos 控制台/API |
-| 9848 | Nacos 2.x 客户端通信端口，必须开放 |
-| 3306 | MySQL |
+| 9848 | Nacos 2.x 客户端通信端口 |
 | 6379 | Redis |
-| 9200 | Elasticsearch |
-| 5672 | RabbitMQ AMQP |
-| 15672 | RabbitMQ 管理后台 |
-| 8080 | XXL-JOB，可选 |
 
-CentOS 防火墙命令：
+按需开放：
+
+| 端口 | 用途 |
+| --- | --- |
+| 5672 | RabbitMQ AMQP，判题时需要 |
+| 15672 | RabbitMQ 管理后台 |
+| 9200 | Elasticsearch，题目搜索时需要 |
+| 8081 | XXL-JOB 管理后台，映射到容器内 8080，避免占用已有的 8080 |
+
+CentOS 防火墙按端口放行核心服务：
 
 ```bash
-sudo firewall-cmd --add-port=8848/tcp --permanent
-sudo firewall-cmd --add-port=9848/tcp --permanent
-sudo firewall-cmd --add-port=3306/tcp --permanent
-sudo firewall-cmd --add-port=6379/tcp --permanent
-sudo firewall-cmd --add-port=9200/tcp --permanent
-sudo firewall-cmd --add-port=5672/tcp --permanent
-sudo firewall-cmd --add-port=15672/tcp --permanent
-sudo firewall-cmd --add-port=8080/tcp --permanent
+sudo firewall-cmd --permanent --add-port=3306/tcp
+sudo firewall-cmd --permanent --add-port=8848/tcp
+sudo firewall-cmd --permanent --add-port=9848/tcp
+sudo firewall-cmd --permanent --add-port=6379/tcp
 sudo firewall-cmd --reload
 ```
 
-如果提示没有 `firewall-cmd`，说明可能没启用 firewalld，可以先看状态：
+需要判题时再开 RabbitMQ：
 
 ```bash
-sudo systemctl status firewalld
+sudo firewall-cmd --permanent --add-port=5672/tcp
+sudo firewall-cmd --permanent --add-port=15672/tcp
+sudo firewall-cmd --reload
 ```
 
-## 2. 安装 Docker 和 Docker Compose
+## 4. 安装 Docker 和 Docker Compose
 
-先查看 CentOS 版本：
-
-```bash
-cat /etc/centos-release
-```
-
-CentOS Stream 9/10 推荐使用 `dnf`：
+CentOS Stream 9/10：
 
 ```bash
 sudo dnf -y install dnf-plugins-core
@@ -66,7 +156,7 @@ docker version
 docker compose version
 ```
 
-CentOS 7 通常使用 `yum`：
+CentOS 7：
 
 ```bash
 sudo yum -y install yum-utils
@@ -77,28 +167,18 @@ docker version
 docker compose version
 ```
 
-如果 CentOS 7 安装新版 Docker 失败，优先考虑升级服务器系统；CentOS 7 已经比较旧，很多源会逐步不稳定。
-
-## 3. 创建中间件目录
+## 5. 低资源 docker-compose.yml
 
 ```bash
 sudo mkdir -p /opt/oj-middleware
 cd /opt/oj-middleware
-
 sudo mkdir -p mysql/data redis/data es/data
 sudo chmod -R 777 es/data
-```
-
-Elasticsearch 还需要调整内核参数：
-
-```bash
 echo "vm.max_map_count=262144" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 ```
 
-## 4. 编写 docker-compose.yml
-
-在服务器 `/opt/oj-middleware/docker-compose.yml` 写入：
+`/opt/oj-middleware/docker-compose.yml`：
 
 ```yaml
 services:
@@ -106,6 +186,7 @@ services:
     image: mysql:5.7
     container_name: oj-mysql
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: 123456
@@ -116,27 +197,34 @@ services:
     command:
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_general_ci
+      --performance_schema=OFF
+      --innodb-buffer-pool-size=128M
+      --max-connections=60
+      --table-open-cache=200
 
   redis:
     image: redis:7
     container_name: oj-redis
     restart: unless-stopped
+    mem_limit: 160m
     ports:
       - "6379:6379"
     volumes:
       - ./redis/data:/data
-    command: redis-server --requirepass 123456 --appendonly yes
+    command: redis-server --requirepass 123456 --maxmemory 128mb --maxmemory-policy allkeys-lru --appendonly no
 
   nacos:
     image: nacos/nacos-server:v2.2.2
     container_name: oj-nacos
     restart: unless-stopped
+    mem_limit: 512m
     depends_on:
       - mysql
     environment:
       MODE: standalone
-      JVM_XMS: 256m
+      JVM_XMS: 192m
       JVM_XMX: 256m
+      JVM_XMN: 64m
       SPRING_DATASOURCE_PLATFORM: mysql
       MYSQL_SERVICE_HOST: mysql
       MYSQL_SERVICE_PORT: 3306
@@ -154,10 +242,12 @@ services:
   rabbitmq:
     image: rabbitmq:3.8.30-management
     container_name: oj-rabbitmq
-    restart: unless-stopped
+    restart: "no"
+    mem_limit: 384m
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin
+      RABBITMQ_VM_MEMORY_HIGH_WATERMARK: 0.25
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -165,10 +255,11 @@ services:
   elasticsearch:
     image: elasticsearch:8.5.3
     container_name: oj-elasticsearch
-    restart: unless-stopped
+    restart: "no"
+    mem_limit: 768m
     environment:
       discovery.type: single-node
-      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
       xpack.security.enabled: "false"
     ports:
       - "9200:9200"
@@ -178,7 +269,8 @@ services:
   xxl-job:
     image: xuxueli/xxl-job-admin:2.4.0
     container_name: oj-xxl-job
-    restart: unless-stopped
+    restart: "no"
+    mem_limit: 384m
     depends_on:
       - mysql
     environment:
@@ -186,21 +278,22 @@ services:
       SPRING_DATASOURCE_USERNAME: ojtest
       SPRING_DATASOURCE_PASSWORD: 123456
     ports:
-      - "8080:8080"
+      - "8081:8080"
 ```
 
-## 5. 初始化 MySQL
+关键点：
 
-先只启动 MySQL：
+- `mysql`、`redis`、`nacos` 才是常驻。
+- `rabbitmq`、`elasticsearch`、`xxl-job` 的 `restart` 是 `"no"`，服务器重启后不会自动把它们拉起来。
+- 不要直接执行 `sudo docker compose up -d`，否则会全量启动。
+
+## 6. 初始化 MySQL
+
+先启动 MySQL：
 
 ```bash
 cd /opt/oj-middleware
 sudo docker compose up -d mysql
-```
-
-进入 MySQL：
-
-```bash
 sudo docker exec -it oj-mysql mysql -uroot -p123456
 ```
 
@@ -218,13 +311,11 @@ GRANT ALL PRIVILEGES ON xxl_job.* TO 'ojtest'@'%';
 FLUSH PRIVILEGES;
 ```
 
-退出 MySQL：
+退出：
 
 ```sql
 exit;
 ```
-
-## 6. 导入 Nacos 和 XXL-JOB 表结构
 
 导入 Nacos 表结构：
 
@@ -237,7 +328,7 @@ sudo docker rm nacos-tmp
 sudo docker exec -i oj-mysql mysql -uroot -p123456 bitoj_nacos_local < nacos-mysql.sql
 ```
 
-如果你要启动 `oj-job`，再导入 XXL-JOB 表结构：
+如果要启动 XXL-JOB，再导入 XXL-JOB 表结构：
 
 ```bash
 cd /opt/oj-middleware
@@ -245,53 +336,67 @@ curl -L -o xxl-job.sql https://raw.githubusercontent.com/xuxueli/xxl-job/2.4.0/d
 sudo docker exec -i oj-mysql mysql -uroot -p123456 xxl_job < xxl-job.sql
 ```
 
-业务库 `bitoj` 也需要导入你的业务表和初始数据。仓库里的 `bite-oj/deploy/dev/sql/init.sql` 更像建表草稿，不一定能直接完整初始化。推荐使用你开发阶段已经能跑通的数据库导出：
+业务库 `bitoj` 需要导入你的业务表和初始数据。建议用你开发阶段已经能跑通的数据库导出文件：
 
 ```bash
 sudo docker exec -i oj-mysql mysql -uroot -p123456 bitoj < bitoj.sql
 ```
 
-## 7. 启动全部中间件
+也可以从本地 Windows 导入：
+
+```powershell
+mysql -h 服务器IP -P 3306 -uojtest -p bitoj < D:\path\to\bitoj.sql
+```
+
+## 7. 启动顺序
+
+最小启动：
 
 ```bash
 cd /opt/oj-middleware
-sudo docker compose up -d
+sudo docker compose up -d mysql nacos redis
 sudo docker ps
 ```
 
-Elasticsearch 需要 IK 分词插件，因为项目里的题目索引用了 `ik_max_word`：
+需要判题时启动 RabbitMQ：
 
 ```bash
+cd /opt/oj-middleware
+sudo docker compose up -d rabbitmq
+```
+
+需要题目搜索时启动 Elasticsearch：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose up -d elasticsearch
 sudo docker exec -it oj-elasticsearch elasticsearch-plugin install --batch https://github.com/medcl/elasticsearch-analysis-ik/releases/download/v8.5.3/elasticsearch-analysis-ik-8.5.3.zip
 sudo docker restart oj-elasticsearch
 ```
 
-验证中间件：
+需要定时任务时启动 XXL-JOB：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose up -d xxl-job
+```
+
+验证核心服务：
 
 ```bash
 curl http://127.0.0.1:8848/nacos
-curl http://127.0.0.1:9200
 sudo docker exec -it oj-redis redis-cli -a 123456 ping
 sudo docker exec -it oj-mysql mysql -uojtest -p123456 -e "show databases;"
 ```
 
-RabbitMQ 后台：
+查看资源：
 
-```text
-http://服务器IP:15672
-账号：admin
-密码：admin
+```bash
+free -h
+sudo docker stats --no-stream
 ```
 
-XXL-JOB 后台：
-
-```text
-http://服务器IP:8080/xxl-job-admin
-默认账号：admin
-默认密码：123456
-```
-
-## 8. 配置 Nacos
+## 8. Nacos 配置
 
 浏览器访问：
 
@@ -299,27 +404,20 @@ http://服务器IP:8080/xxl-job-admin
 http://服务器IP:8848/nacos
 ```
 
-初始账号密码通常是：
+当前项目本地代码使用的 Nacos 信息：
 
 ```text
-nacos / nacos
+服务器 IP: 182.92.63.110
+Nacos 控制台: http://182.92.63.110:8848/nacos
+命名空间 ID: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
+Group: DEFAULT_GROUP
+配置格式: YAML
+Nacos 账号/密码: nacos / nacosbitoj_8
 ```
 
-推荐登录后把 `nacos` 用户密码改成项目里现有配置使用的：
+如果控制台仍然是默认密码，可能是 `nacos / nacos`。但本地 `bootstrap.yml` 现在写的是 `nacosbitoj_8`，Nacos 用户密码和代码里必须一致。
 
-```text
-nacosbitoj_8
-```
-
-然后创建命名空间：
-
-```text
-命名空间名称：bitoj-local
-```
-
-记下命名空间 ID，下面用 `NACOS_NAMESPACE_ID` 表示。
-
-在这个命名空间中新增以下配置，Group 使用默认的 `DEFAULT_GROUP`，配置格式选 `YAML`。
+进入 Nacos 后，在对应命名空间下新增或修改下面这些 Data ID。第一期先启动 `oj-system`、`oj-friend`、`oj-gateway`，所以前三个必须放；`oj-job` 和 `oj-judge` 可以先放好，后面按需启动。
 
 ### oj-gateway-local.yaml
 
@@ -328,6 +426,12 @@ server:
   port: 19090
 
 spring:
+  data:
+    redis:
+      host: 182.92.63.110
+      port: 6379
+      password: 123456
+      database: 0
   cloud:
     gateway:
       routes:
@@ -343,16 +447,15 @@ spring:
             - Path=/friend/**
           filters:
             - StripPrefix=1
-
-  data:
-    redis:
-      host: 服务器IP
-      port: 6379
-      password: 123456
-      database: 0
+        - id: oj-judge
+          uri: lb://oj-judge
+          predicates:
+            - Path=/judge/**
+          filters:
+            - StripPrefix=1
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: bitoj-local-jwt-secret-2026
 
 security:
   ignore:
@@ -364,6 +467,10 @@ security:
       - /friend/question/semiLogin/**
       - /friend/exam/semiLogin/**
       - /friend/test/**
+      - /doc.html
+      - /webjars/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
 ```
 
 ### oj-system-local.yaml
@@ -375,22 +482,20 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://服务器IP:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
     password: 123456
-
   data:
     redis:
-      host: 服务器IP
+      host: 182.92.63.110
       port: 6379
       password: 123456
       database: 0
-
   elasticsearch:
-    uris: http://服务器IP:9200
+    uris: http://182.92.63.110:9200
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: bitoj-local-jwt-secret-2026
 ```
 
 ### oj-friend-local.yaml
@@ -402,28 +507,25 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://服务器IP:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
     password: 123456
-
   data:
     redis:
-      host: 服务器IP
+      host: 182.92.63.110
       port: 6379
       password: 123456
       database: 0
-
-  elasticsearch:
-    uris: http://服务器IP:9200
-
   rabbitmq:
-    host: 服务器IP
+    host: 182.92.63.110
     port: 5672
     username: admin
     password: admin
+  elasticsearch:
+    uris: http://182.92.63.110:9200
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: bitoj-local-jwt-secret-2026
 
 sms:
   is-send: false
@@ -437,19 +539,21 @@ sms:
     sing-name: ""
 
 file:
-  max-time: 20
+  max-time: 10
   test: true
   oss:
-    endpoint: ""
-    region: ""
-    accessKeyId: ""
-    accessKeySecret: ""
-    bucketName: ""
+    endpoint: https://oss-cn-beijing.aliyuncs.com
+    region: cn-beijing
+    accessKeyId: dummy
+    accessKeySecret: dummy
+    bucketName: dummy
     pathPrefix: ojtest/
-    downloadUrl: ""
+    downloadUrl: http://127.0.0.1/
 ```
 
 ### oj-job-local.yaml
+
+`oj-job` 第一期可以先不启动。要启动时，先启动服务器上的 XXL-JOB；本文档把 XXL-JOB 映射到了 `8081`。
 
 ```yaml
 server:
@@ -458,44 +562,55 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://服务器IP:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
     password: 123456
-
   data:
     redis:
-      host: 服务器IP
+      host: 182.92.63.110
       port: 6379
       password: 123456
       database: 0
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: bitoj-local-jwt-secret-2026
 
 xxl:
   job:
     admin:
-      addresses: http://服务器IP:8080/xxl-job-admin
-    accessToken: ""
+      addresses: http://182.92.63.110:8081/xxl-job-admin
+    accessToken: default_token
     executor:
       appname: oj-job
+      address:
+      ip:
+      port: 9999
+      logpath: ./logs/xxl-job/jobhandler
+      logretentiondays: 7
 ```
 
 ### oj-judge-local.yaml
+
+`oj-judge` 需要 RabbitMQ 和本地/远程 Docker 判题环境，第一期可以先不启动。
 
 ```yaml
 server:
   port: 9204
 
 spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ojtest
+    password: 123456
   rabbitmq:
-    host: 服务器IP
+    host: 182.92.63.110
     port: 5672
     username: admin
     password: admin
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: bitoj-local-jwt-secret-2026
 
 sandbox:
   docker:
@@ -503,7 +618,7 @@ sandbox:
     image: openjdk:8-jdk-alpine
     volume: /usr/share/java
     pool:
-      size: 4
+      size: 1
     name-prefix: oj-sandbox-jdk
   limit:
     memory: 100000000
@@ -512,11 +627,9 @@ sandbox:
     time: 5
 ```
 
-如果你第一期暂时不做代码判题，可以先不启动 `oj-judge` 和 `oj-job`。
+## 9. 本地 bootstrap.yml
 
-## 9. 本地修改 bootstrap.yml
-
-本地这 5 个文件都要指向服务器 Nacos：
+本地这 5 个文件仍然指向服务器 Nacos：
 
 ```text
 bite-oj/oj-gateway/src/main/resources/bootstrap.yml
@@ -526,7 +639,7 @@ bite-oj/oj-modules/oj-job/src/main/resources/bootstrap.yml
 bite-oj/oj-modules/oj-judge/src/main/resources/bootstrap.yml
 ```
 
-每个文件里的 Nacos 配置都改成你的服务器地址和命名空间 ID：
+格式：
 
 ```yaml
 spring:
@@ -546,26 +659,15 @@ spring:
         password: nacosbitoj_8
 ```
 
-本地 IDEA 启动每个后端服务时，环境变量加：
+IDEA 启动每个后端服务时加环境变量：
 
 ```text
 HOST_IP=127.0.0.1
 ```
 
-原因：服务在本地运行，网关也在本地运行，所以注册到 Nacos 的服务 IP 应该是本机地址。
+## 10. 本地启动顺序
 
-## 10. 本地启动项目
-
-本地环境建议：
-
-```text
-JDK 17
-Maven
-Node.js LTS
-IntelliJ IDEA
-```
-
-后端启动顺序：
+第一期最小后端：
 
 ```text
 1. OjSystemApplication
@@ -573,10 +675,15 @@ IntelliJ IDEA
 3. OjGatewayApplication
 ```
 
-可选：
+需要判题时再启动：
 
 ```text
 OjJudgeApplication
+```
+
+需要定时任务时再启动：
+
+```text
 OjJobApplication
 ```
 
@@ -596,69 +703,89 @@ npm install
 npm run dev -- --port 5174
 ```
 
-前端代理已经配置为：
+前端代理：
 
 ```text
 oj-fe-b: /dev-api -> http://127.0.0.1:19090/system
 oj-fe-c: /dev-api -> http://127.0.0.1:19090/friend
 ```
 
-## 11. 本地连通性检查
+## 11. 常用停止命令
+
+停止可选重服务：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose stop elasticsearch xxl-job rabbitmq
+```
+
+禁止它们重启后自启动：
+
+```bash
+sudo docker update --restart=no oj-elasticsearch oj-xxl-job oj-rabbitmq
+```
+
+只保留核心服务：
+
+```bash
+cd /opt/oj-middleware
+sudo docker compose up -d mysql nacos redis
+sudo docker ps
+```
+
+## 12. 本地连通性检查
 
 Windows PowerShell：
 
 ```powershell
+Test-NetConnection 服务器IP -Port 3306
 Test-NetConnection 服务器IP -Port 8848
 Test-NetConnection 服务器IP -Port 9848
-Test-NetConnection 服务器IP -Port 3306
 Test-NetConnection 服务器IP -Port 6379
-Test-NetConnection 服务器IP -Port 9200
+```
+
+本地连接服务器 MySQL：
+
+```powershell
+mysql -h 服务器IP -P 3306 -uojtest -p -e "show databases;"
+```
+
+如果启动了 RabbitMQ：
+
+```powershell
 Test-NetConnection 服务器IP -Port 5672
+Test-NetConnection 服务器IP -Port 15672
 ```
 
-浏览器检查：
+如果启动了 Elasticsearch：
 
-```text
-http://服务器IP:8848/nacos
-http://服务器IP:15672
-http://服务器IP:9200
+```powershell
+Test-NetConnection 服务器IP -Port 9200
 ```
 
-## 12. 常见问题
+## 13. 常见问题
 
-Nacos 连不上：
+服务器又卡了：
 
-- 云服务器安全组没有开放 `8848` 和 `9848`。
-- 本地 `bootstrap.yml` 的 `server-addr` 还是占位符或 `localhost`。
-- 命名空间 ID 写错。
-- Nacos 密码和 `bootstrap.yml` 不一致。
+- 先停 `oj-elasticsearch` 和 `oj-xxl-job`。
+- 暂时不用判题就停 `oj-rabbitmq`。
+- 不要直接执行 `sudo docker compose up -d` 全量启动。
+- 用 `sudo docker stats --no-stream` 看哪个容器吃内存。
 
-MySQL 连不上：
+本地服务连不上 MySQL：
 
-- 安全组或防火墙没开 `3306`。
-- Nacos 配置里的 MySQL 地址写成了 `localhost`。
-- `ojtest` 用户没有授权 `%` 远程访问。
-
-Redis 认证失败：
-
-- Nacos 配置里的 Redis 密码不是 `123456`。
-- Redis 容器启动命令没有 `--requirepass 123456`。
+- 云安全组没有按你的多台开发机需要放行 `3306`。
+- CentOS 防火墙没有放行 `3306`。
+- Nacos datasource 仍然写着旧地址。
+- `ojtest` 用户没有授权 `%`。
 
 网关返回 503：
 
 - `oj-system` 或 `oj-friend` 没启动。
+- IDEA 没配置 `HOST_IP=127.0.0.1`。
 - 服务没有注册到 Nacos。
-- IDEA 没设置 `HOST_IP=127.0.0.1`。
 
-Elasticsearch 报 analyzer 找不到：
+Elasticsearch 启动后服务器很慢：
 
-- 没安装 IK 插件。
-- 安装插件后没有重启 `oj-elasticsearch`。
-
-## 13. 参考链接
-
-- Docker CentOS 安装文档：https://docs.docker.com/engine/install/centos/
-- Nacos Docker 快速开始：https://nacos.io/en/docs/latest/quickstart/quick-start-docker/
-- Elasticsearch Docker 文档：https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-docker
-- XXL-JOB 项目文档：https://www.xuxueli.com/xxl-job/
-
+- 这是正常风险，2核2G 不适合常驻 ES。
+- 用完就执行 `sudo docker compose stop elasticsearch`。

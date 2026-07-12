@@ -1,5 +1,7 @@
 package com.bite.friend.domain.ai.vo;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -7,6 +9,7 @@ import lombok.Setter;
 @Setter
 public class AiQuestionContextVO {
 
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long questionId;
 
     private String title;
@@ -20,4 +23,8 @@ public class AiQuestionContextVO {
     private String content;
 
     private String questionCase;
+
+    private String defaultCode;
+
+    private String mainFuc;
 }

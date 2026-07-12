@@ -6,7 +6,7 @@ spring:
     name: oj-ai-service
   ai:
     deepseek:
-      api-key: ${OJ_AI_API_KEY:}
+      api-key: ${OJ_AI_API_KEY:sk-9c62e86463e846b0939b2665d6e8e436}
       base-url: ${OJ_AI_BASE_URL:https://api.deepseek.com}
       chat:
         options:
@@ -29,8 +29,8 @@ oj:
     max-input-code-length: 12000
     context:
       friend-base-url: ${OJ_FRIEND_BASE_URL:http://127.0.0.1:19090/friend}
-      internal-token: ${OJ_AI_INTERNAL_TOKEN:}
+      internal-token: ${OJ_AI_INTERNAL_TOKEN:springai-local-token-2026}
     rate-limit:
-      enabled: true
+      enabled: ${OJ_AI_RATE_LIMIT_ENABLED:false}
       user-per-minute: 5
       ip-per-minute: 20

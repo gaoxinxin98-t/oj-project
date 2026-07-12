@@ -28,8 +28,7 @@ public class QuestionController extends BaseController {
 
     @GetMapping("/semiLogin/dbList")
     public TableDataInfo dbList(QuestionQueryDTO questionQueryDTO) {
-        //数据库版题目列表接口
-        return null;
+        return questionService.list(questionQueryDTO);
     }
 
     @GetMapping("/semiLogin/hotList")
@@ -42,9 +41,6 @@ public class QuestionController extends BaseController {
         return R.ok(questionService.detail(questionId));
     }
 
-    //题目的顺序列表 : 先从redis  redis中没有数据查询数据库
-    // 当前题目是哪个（questionId）
-    //redis  list  数据类型  key: q:l value : questionId
     @GetMapping("/preQuestion")
     public R<String> preQuestion(Long questionId) {
         return R.ok(questionService.preQuestion(questionId));

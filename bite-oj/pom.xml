@@ -14,7 +14,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.0.1</version>
+        <version>3.1.6</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.bite</groupId>
@@ -24,14 +24,14 @@
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
-        <spring-boot.version>3.0.1</spring-boot.version>
+        <spring-boot.version>3.1.6</spring-boot.version>
         <spring-cloud-alibaba.version>2022.0.0.0-RC2</spring-cloud-alibaba.version>
-        <spring-cloud.version>2022.0.0</spring-cloud.version>
+        <spring-cloud.version>2022.0.3</spring-cloud.version>
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
-        <fastjson.version>2.0.43</fastjson.version>
-        <jwt.version>0.9.1</jwt.version>
-        <jaxb-api.version>2.4.0-b180830.0359</jaxb-api.version>
-        <hutool-all.version>5.8.22</hutool-all.version>
+        <fastjson.version>2.0.53</fastjson.version>
+        <jwt.version>0.9.0</jwt.version>
+        <jaxb-api.version>2.3.1</jaxb-api.version>
+        <hutool-all.version>5.8.25</hutool-all.version>
         <oj-common-core.version>1.0-SNAPSHOT</oj-common-core.version>
         <oj-common-swagger.version>1.0-SNAPSHOT</oj-common-swagger.version>
         <oj-common-security.version>1.0-SNAPSHOT</oj-common-security.version>
@@ -41,9 +41,9 @@
         <oj-common-file.version>1.0-SNAPSHOT</oj-common-file.version>
         <oj-common-elsticsearch.version>1.0-SNAPSHOT</oj-common-elsticsearch.version>
         <springdoc-openapi.version>2.2.0</springdoc-openapi.version>
-        <pagehelper.boot.version>2.0.0</pagehelper.boot.version>
+        <pagehelper.boot.version>1.4.6</pagehelper.boot.version>
         <xxl-job.version>2.4.0</xxl-job.version>
-        <transmittable-thread-local.version>2.14.4</transmittable-thread-local.version>
+        <transmittable-thread-local.version>2.11.4</transmittable-thread-local.version>
         <javax-xml-bind.version>2.3.1</javax-xml-bind.version>
         <javax-activation.version>1.1.1</javax-activation.version>
         <org-glassfish-jaxb.version>2.3.3</org-glassfish-jaxb.version>

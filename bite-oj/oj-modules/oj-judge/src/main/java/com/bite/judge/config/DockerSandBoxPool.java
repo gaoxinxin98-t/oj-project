@@ -64,6 +64,7 @@ public class DockerSandBoxPool {
     }
 
     public void initDockerPool() {  //初始化容器池的
+        log.info("sandbox docker image: {}", sandboxImage);
         log.info("------  创建容器开始  -----");
         for(int i = 0; i < poolSize; i++) {
             createContainer(containerNamePrefix + "-" + i);
@@ -106,7 +107,7 @@ public class DockerSandBoxPool {
         //创建容器  限制资源   控制权限
         HostConfig hostConfig = getHostConfig(containerName);
         CreateContainerCmd containerCmd = dockerClient
-                .createContainerCmd(JudgeConstants.JAVA_ENV_IMAGE)
+                .createContainerCmd(sandboxImage)
                 .withName(containerName);
         CreateContainerResponse createContainerResponse = containerCmd
                 .withHostConfig(hostConfig)
@@ -127,8 +128,12 @@ public class DockerSandBoxPool {
         List<Image> imageList = listImagesCmd.exec();
         for (Image image : imageList) {
             String[] repoTags = image.getRepoTags();
-            if (repoTags != null && repoTags.length > 0 && sandboxImage.equals(repoTags[0])) {
-                return;
+            if (repoTags != null && repoTags.length > 0) {
+                for (String repoTag : repoTags) {
+                    if (sandboxImage.equals(repoTag)) {
+                        return;
+                    }
+                }
             }
         }
         PullImageCmd pullImageCmd = dockerClient.pullImageCmd(sandboxImage);

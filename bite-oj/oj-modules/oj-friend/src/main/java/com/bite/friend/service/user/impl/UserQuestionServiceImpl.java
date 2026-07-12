@@ -20,10 +20,8 @@ import com.bite.common.security.exception.ServiceException;
 import com.bite.friend.domain.ai.vo.AiSubmissionContextVO;
 import com.bite.friend.domain.question.Question;
 import com.bite.friend.domain.question.QuestionCase;
-import com.bite.friend.domain.question.es.QuestionES;
 import com.bite.friend.domain.user.UserSubmit;
 import com.bite.friend.domain.user.dto.UserSubmitDTO;
-import com.bite.friend.elasticsearch.QuestionRepository;
 import com.bite.friend.mapper.question.QuestionMapper;
 import com.bite.friend.mapper.user.UserSubmitMapper;
 import com.bite.friend.rabbit.JudgeProducer;
@@ -37,9 +35,6 @@ import java.util.List;
 @Service
 @Slf4j
 public class UserQuestionServiceImpl implements IUserQuestionService {
-
-    @Autowired
-    private QuestionRepository questionRepository;
 
     @Autowired
     private QuestionMapper questionMapper;
@@ -111,22 +106,17 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
 
     private JudgeSubmitDTO assembleJudgeSubmitDTO(UserSubmitDTO submitDTO) {
         Long questionId = submitDTO.getQuestionId();
-        QuestionES questionES = questionRepository.findById(questionId).orElse(null);
-        JudgeSubmitDTO judgeSubmitDTO = new JudgeSubmitDTO();
-        if (questionES != null) {
-            BeanUtil.copyProperties(questionES, judgeSubmitDTO);
-        } else {
-            Question question = questionMapper.selectById(questionId);
-            BeanUtil.copyProperties(question, judgeSubmitDTO);
-            questionES = new QuestionES();
-            BeanUtil.copyProperties(question, questionES);
-            questionRepository.save(questionES);
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
         }
+        JudgeSubmitDTO judgeSubmitDTO = new JudgeSubmitDTO();
+        BeanUtil.copyProperties(question, judgeSubmitDTO);
         judgeSubmitDTO.setUserId(ThreadLocalUtil.get(Constants.USER_ID, Long.class));
         judgeSubmitDTO.setExamId(submitDTO.getExamId());
         judgeSubmitDTO.setProgramType(submitDTO.getProgramType());
-        judgeSubmitDTO.setUserCode(codeConnect(submitDTO.getUserCode(), questionES.getMainFuc()));
-        List<QuestionCase> questionCaseList = JSONUtil.toList(questionES.getQuestionCase(), QuestionCase.class);
+        judgeSubmitDTO.setUserCode(codeConnect(submitDTO.getUserCode(), question.getMainFuc()));
+        List<QuestionCase> questionCaseList = JSONUtil.toList(question.getQuestionCase(), QuestionCase.class);
         List<String> inputList = questionCaseList.stream().map(QuestionCase::getInput).toList();
         judgeSubmitDTO.setInputList(inputList);
         List<String> outputList = questionCaseList.stream().map(QuestionCase::getOutput).toList();

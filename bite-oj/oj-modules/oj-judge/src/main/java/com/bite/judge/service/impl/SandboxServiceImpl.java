@@ -47,6 +47,9 @@ public class SandboxServiceImpl implements ISandboxService {
     @Value("${sandbox.docker.host:tcp://localhost:2375}")
     private String dockerHost;
 
+    @Value("${sandbox.docker.image:openjdk:8-jdk-alpine}")
+    private String sandboxImage;
+
     @Value("${sandbox.limit.memory:100000000}")
     private Long memoryLimit;
 
@@ -97,6 +100,7 @@ public class SandboxServiceImpl implements ISandboxService {
     }
 
     private void initDockerSanBox() {
+        log.info("sandbox docker image: {}", sandboxImage);
         DefaultDockerClientConfig clientConfig = DefaultDockerClientConfig.createDefaultConfigBuilder()
                 .withDockerHost(dockerHost)
                 .build();
@@ -109,7 +113,7 @@ public class SandboxServiceImpl implements ISandboxService {
         //创建容器  限制资源   控制权限
         HostConfig hostConfig = getHostConfig();
         CreateContainerCmd containerCmd = dockerClient
-                .createContainerCmd(JudgeConstants.JAVA_ENV_IMAGE)
+                .createContainerCmd(sandboxImage)
                 .withName(JudgeConstants.JAVA_CONTAINER_NAME);
         CreateContainerResponse createContainerResponse = containerCmd
                 .withHostConfig(hostConfig)
@@ -129,11 +133,15 @@ public class SandboxServiceImpl implements ISandboxService {
         List<Image> imageList = listImagesCmd.exec();
         for (Image image : imageList) {
             String[] repoTags = image.getRepoTags();
-            if (repoTags != null && repoTags.length > 0 && JudgeConstants.JAVA_ENV_IMAGE.equals(repoTags[0])) {
-                return;
+            if (repoTags != null && repoTags.length > 0) {
+                for (String repoTag : repoTags) {
+                    if (sandboxImage.equals(repoTag)) {
+                        return;
+                    }
+                }
             }
         }
-        PullImageCmd pullImageCmd = dockerClient.pullImageCmd(JudgeConstants.JAVA_ENV_IMAGE);
+        PullImageCmd pullImageCmd = dockerClient.pullImageCmd(sandboxImage);
         try {
             pullImageCmd.exec(new PullImageResultCallback()).awaitCompletion();
         } catch (InterruptedException e) {

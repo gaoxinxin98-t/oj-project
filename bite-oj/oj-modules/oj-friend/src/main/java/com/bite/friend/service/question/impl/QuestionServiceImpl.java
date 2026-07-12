@@ -9,13 +9,10 @@ import com.bite.common.core.domain.TableDataInfo;
 import com.bite.common.core.enums.ResultCode;
 import com.bite.common.security.exception.ServiceException;
 import com.bite.friend.domain.ai.vo.AiQuestionContextVO;
-import com.bite.friend.domain.exam.vo.ExamVO;
 import com.bite.friend.domain.question.Question;
 import com.bite.friend.domain.question.dto.QuestionQueryDTO;
-import com.bite.friend.domain.question.es.QuestionES;
 import com.bite.friend.domain.question.vo.QuestionDetailVO;
 import com.bite.friend.domain.question.vo.QuestionVO;
-import com.bite.friend.elasticsearch.QuestionRepository;
 import com.bite.friend.manager.QuestionCacheManager;
 import com.bite.friend.mapper.question.QuestionMapper;
 import com.bite.friend.mapper.user.UserSubmitMapper;
@@ -23,14 +20,8 @@ import com.bite.friend.service.question.IQuestionService;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,9 +29,6 @@ import java.util.List;
 @Service
 @Slf4j
 public class QuestionServiceImpl implements IQuestionService {
-
-    @Autowired
-    private QuestionRepository questionRepository;
 
     @Autowired
     private QuestionMapper questionMapper;
@@ -53,30 +41,13 @@ public class QuestionServiceImpl implements IQuestionService {
 
     @Override
     public TableDataInfo list(QuestionQueryDTO questionQueryDTO) {
-        long count = questionRepository.count();
-        if (count <= 0) {
-            refreshQuestion();
-        }
-        Sort sort = Sort.by(Sort.Direction.DESC, "createTime");
-        Pageable pageable = PageRequest.of(questionQueryDTO.getPageNum() - 1, questionQueryDTO.getPageSize(), sort);
-        Integer difficulty = questionQueryDTO.getDifficulty();
-        String keyword = questionQueryDTO.getKeyword();
-        Page<QuestionES> questionESPage;
-        if (difficulty == null && StrUtil.isEmpty(keyword)) {
-            questionESPage = questionRepository.findAll(pageable);
-        } else if (StrUtil.isEmpty(keyword)) {
-            questionESPage = questionRepository.findQuestionByDifficulty(difficulty, pageable);
-        } else if (difficulty == null) {
-            questionESPage = questionRepository.findByTitleOrContent(keyword, keyword, pageable);
-        } else {
-            questionESPage = questionRepository.findByTitleOrContentAndDifficulty(keyword, keyword, difficulty, pageable);
-        }
-        long total = questionESPage.getTotalElements();
-        if (total <= 0) {
+        PageHelper.startPage(questionQueryDTO.getPageNum(), questionQueryDTO.getPageSize());
+        List<Question> questionList = questionMapper.selectList(buildQueryWrapper(questionQueryDTO));
+        if (CollectionUtil.isEmpty(questionList)) {
             return TableDataInfo.empty();
         }
-        List<QuestionES> questionESList = questionESPage.getContent();
-        List<QuestionVO> questionVOList = BeanUtil.copyToList(questionESList, QuestionVO.class);
+        List<QuestionVO> questionVOList = BeanUtil.copyToList(questionList, QuestionVO.class);
+        long total = new PageInfo<>(questionList).getTotal();
         return TableDataInfo.success(questionVOList, total);
     }
 
@@ -96,17 +67,11 @@ public class QuestionServiceImpl implements IQuestionService {
 
     @Override
     public QuestionDetailVO detail(Long questionId) {
-        QuestionES questionES = questionRepository.findById(questionId).orElse(null);
         QuestionDetailVO questionDetailVO = new QuestionDetailVO();
-        if (questionES != null) {
-            BeanUtil.copyProperties(questionES, questionDetailVO);
-            return questionDetailVO;
-        }
         Question question = questionMapper.selectById(questionId);
         if (question == null) {
             return null;
         }
-        refreshQuestion();
         BeanUtil.copyProperties(question, questionDetailVO);
         return questionDetailVO;
     }
@@ -140,13 +105,19 @@ public class QuestionServiceImpl implements IQuestionService {
         return contextVO;
     }
 
-    private void refreshQuestion() {
-        List<Question> questionList = questionMapper.selectList(new LambdaQueryWrapper<Question>());
-        if (CollectionUtil.isEmpty(questionList)) {
-            return;
+    private LambdaQueryWrapper<Question> buildQueryWrapper(QuestionQueryDTO questionQueryDTO) {
+        LambdaQueryWrapper<Question> queryWrapper = new LambdaQueryWrapper<>();
+        if (questionQueryDTO.getDifficulty() != null) {
+            queryWrapper.eq(Question::getDifficulty, questionQueryDTO.getDifficulty());
         }
-        List<QuestionES> questionESList = BeanUtil.copyToList(questionList, QuestionES.class);
-        questionRepository.saveAll(questionESList);
+        if (StrUtil.isNotBlank(questionQueryDTO.getKeyword())) {
+            String keyword = questionQueryDTO.getKeyword();
+            queryWrapper.and(wrapper -> wrapper.like(Question::getTitle, keyword)
+                    .or()
+                    .like(Question::getContent, keyword));
+        }
+        queryWrapper.orderByDesc(Question::getCreateTime);
+        return queryWrapper;
     }
 
     private List<QuestionVO> assembleQuestionVOList(List<Long> hotQuestionIdList) {

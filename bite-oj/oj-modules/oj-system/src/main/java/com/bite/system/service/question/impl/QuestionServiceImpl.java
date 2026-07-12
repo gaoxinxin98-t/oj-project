@@ -11,10 +11,8 @@ import com.bite.system.domain.question.Question;
 import com.bite.system.domain.question.dto.QuestionAddDTO;
 import com.bite.system.domain.question.dto.QuestionEditDTO;
 import com.bite.system.domain.question.dto.QuestionQueryDTO;
-import com.bite.system.domain.question.es.QuestionES;
 import com.bite.system.domain.question.vo.QuestionDetailVO;
 import com.bite.system.domain.question.vo.QuestionVO;
-import com.bite.system.elasticsearch.QuestionRepository;
 import com.bite.system.manager.QuestionCacheManager;
 import com.bite.system.mapper.question.QuestionMapper;
 import com.bite.system.service.question.IQuestionService;
@@ -35,9 +33,6 @@ public class QuestionServiceImpl implements IQuestionService {
 
     @Autowired
     private QuestionMapper questionMapper;
-
-    @Autowired
-    private QuestionRepository questionRepository;
 
     @Autowired
     private QuestionCacheManager questionCacheManager;
@@ -77,9 +72,6 @@ public class QuestionServiceImpl implements IQuestionService {
         if (insert <= 0) {
             return false;
         }
-        QuestionES questionES = new QuestionES();
-        BeanUtil.copyProperties(question, questionES);
-        questionRepository.save(questionES);
         questionCacheManager.addCache(question.getQuestionId());
         return true;
     }
@@ -109,9 +101,6 @@ public class QuestionServiceImpl implements IQuestionService {
         oldQuestion.setQuestionCase(questionEditDTO.getQuestionCase());
         oldQuestion.setDefaultCode(questionEditDTO.getDefaultCode());
         oldQuestion.setMainFuc(questionEditDTO.getMainFuc());
-        QuestionES questionES = new QuestionES();
-        BeanUtil.copyProperties(oldQuestion, questionES);
-        questionRepository.save(questionES);
         return questionMapper.updateById(oldQuestion);
     }
 
@@ -121,7 +110,6 @@ public class QuestionServiceImpl implements IQuestionService {
         if (question == null) {
             throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
         }
-        questionRepository.deleteById(questionId);
         questionCacheManager.deleteCache(questionId);
         return questionMapper.deleteById(questionId);
     }
