@@ -114,6 +114,8 @@ public class SandboxServiceImpl implements ISandboxService {
         HostConfig hostConfig = getHostConfig();
         CreateContainerCmd containerCmd = dockerClient
                 .createContainerCmd(sandboxImage)
+                // 公共 JDK 镜像默认命令会很快退出，保持容器运行后才能执行 javac/java。
+                .withCmd("tail", "-f", "/dev/null")
                 .withName(JudgeConstants.JAVA_CONTAINER_NAME);
         CreateContainerResponse createContainerResponse = containerCmd
                 .withHostConfig(hostConfig)

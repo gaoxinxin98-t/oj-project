@@ -108,6 +108,8 @@ public class DockerSandBoxPool {
         HostConfig hostConfig = getHostConfig(containerName);
         CreateContainerCmd containerCmd = dockerClient
                 .createContainerCmd(sandboxImage)
+                // 公共 JDK 镜像没有长期运行的默认进程，保持容器运行后才能执行 javac/java。
+                .withCmd("tail", "-f", "/dev/null")
                 .withName(containerName);
         CreateContainerResponse createContainerResponse = containerCmd
                 .withHostConfig(hostConfig)

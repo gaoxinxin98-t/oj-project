@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: oj-ai-service
+  data:
+    redis:
+      host: 182.92.63.110
+      port: 6379
+      password: 123456
+      database: 0
   ai:
     deepseek:
       api-key: ${OJ_AI_API_KEY:sk-9c62e86463e846b0939b2665d6e8e436}
@@ -40,4 +46,4 @@ oj:
         driver-class-name: ${OJ_AI_LOG_DB_DRIVER:com.mysql.cj.jdbc.Driver}
         url: ${OJ_AI_LOG_DB_URL:jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai}
         username: ${OJ_AI_LOG_DB_USERNAME:ojtest}
-        password: ${OJ_AI_LOG_DB_PASSWORD:1396778Tyj@}
+        password: 1396778Tyj@
