@@ -1,0 +1,28 @@
+server:
+  port: 19091
+
+spring:
+  application:
+    name: oj-system
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ojtest
+    password: 123456
+    hikari:
+      initialization-fail-timeout: -1
+      minimum-idle: 0
+  data:
+    redis:
+      host: 182.92.63.110
+      port: 6379
+      password: 123456
+      database: 0
+      timeout: 1000ms
+
+jwt:
+  secret: bitoj-local-jwt-secret-2026

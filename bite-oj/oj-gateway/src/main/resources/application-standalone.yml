@@ -1,0 +1,67 @@
+server:
+  port: 19090
+
+spring:
+  application:
+    name: oj-gateway
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+    gateway:
+      routes:
+        - id: oj-ai-admin-service
+          uri: http://127.0.0.1:19110
+          predicates:
+            - Path=/system/ai/**
+          filters:
+            - StripPrefix=1
+        - id: oj-ai-friend-service
+          uri: http://127.0.0.1:19110
+          predicates:
+            - Path=/friend/ai/**
+          filters:
+            - StripPrefix=1
+        - id: oj-system
+          uri: http://127.0.0.1:19091
+          predicates:
+            - Path=/system/**
+          filters:
+            - StripPrefix=1
+        - id: oj-friend
+          uri: http://127.0.0.1:19092
+          predicates:
+            - Path=/friend/**
+          filters:
+            - StripPrefix=1
+        - id: oj-judge
+          uri: http://127.0.0.1:19094
+          predicates:
+            - Path=/judge/**
+          filters:
+            - StripPrefix=1
+  data:
+    redis:
+      host: 182.92.63.110
+      port: 6379
+      password: 123456
+      database: 0
+      timeout: 1000ms
+
+jwt:
+  secret: bitoj-local-jwt-secret-2026
+
+security:
+  ignore:
+    whites:
+      - /system/sysUser/login
+      - /system/test/**
+      - /friend/user/sendCode
+      - /friend/user/code/login
+      - /friend/question/semiLogin/**
+      - /friend/exam/semiLogin/**
+      - /friend/test/**
+      - /doc.html
+      - /webjars/**
+      - /v3/api-docs/**
+      - /swagger-ui/**

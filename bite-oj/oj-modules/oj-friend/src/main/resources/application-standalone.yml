@@ -1,0 +1,61 @@
+server:
+  port: 19092
+
+spring:
+  application:
+    name: oj-friend
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ojtest
+    password: 123456
+    hikari:
+      initialization-fail-timeout: -1
+      minimum-idle: 0
+  data:
+    redis:
+      host: 182.92.63.110
+      port: 6379
+      password: 123456
+      database: 0
+      timeout: 1000ms
+  rabbitmq:
+    host: 182.92.63.110
+    port: 5672
+    username: admin
+    password: admin
+    listener:
+      simple:
+        auto-startup: false
+      direct:
+        auto-startup: false
+
+jwt:
+  secret: bitoj-local-jwt-secret-2026
+
+sms:
+  is-send: false
+  code-expiration: 5
+  send-limit: 3
+  aliyun:
+    accessKeyId: ""
+    accessKeySecret: ""
+    endpoint: dysmsapi.aliyuncs.com
+    templateCode: ""
+    sing-name: ""
+
+file:
+  max-time: 10
+  test: true
+  oss:
+    endpoint: https://oss-cn-beijing.aliyuncs.com
+    region: cn-beijing
+    accessKeyId: dummy
+    accessKeySecret: dummy
+    bucketName: dummy
+    pathPrefix: ojtest/
+    downloadUrl: http://127.0.0.1:19092/
