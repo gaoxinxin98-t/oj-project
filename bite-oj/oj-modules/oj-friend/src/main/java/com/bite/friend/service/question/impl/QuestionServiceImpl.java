@@ -102,6 +102,10 @@ public class QuestionServiceImpl implements IQuestionService {
         }
         AiQuestionContextVO contextVO = new AiQuestionContextVO();
         BeanUtil.copyProperties(question, contextVO);
+        // questionCase is judge data in the current schema, not public sample data.
+        contextVO.setQuestionCase(null);
+        contextVO.setDefaultCode(null);
+        contextVO.setMainFuc(null);
         return contextVO;
     }
 

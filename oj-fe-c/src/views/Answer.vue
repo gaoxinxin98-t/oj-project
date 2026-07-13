@@ -226,14 +226,14 @@ async function getQuestionResult() {
 function openAiExplain() {
   aiAssistantRef.value.open({
     title: "AI解释",
-    request: () => explainQuestionService(questionId),
+    request: () => explainQuestionService(questionId, examId),
   })
 }
 
 function openAiHint(level) {
   aiAssistantRef.value.open({
     title: `AI提示${level}`,
-    request: () => hintQuestionService(questionId, level),
+    request: () => hintQuestionService(questionId, level, examId),
   })
 }
 

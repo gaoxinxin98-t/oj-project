@@ -91,11 +91,15 @@ ai_request_log
 - user_id
 - scene
 - question_id
+- submission_id
+- provider
 - model_name
 - prompt_tokens
 - completion_tokens
+- total_tokens
 - status
 - error_message
+- latency_ms
 - created_time
 ```
 
@@ -180,6 +184,7 @@ oj:
 - AI 服务不可用时不影响做题和判题。
 - 用户、题目、IP 维度有调用限制。
 - AI 功能可以通过配置随时关闭。
+- 考试场景默认禁用 AI，后端必须有兜底校验，不能只依赖前端隐藏按钮。
 
 上线后关注：
 

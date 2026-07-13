@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record QuestionHintRequest(
         @NotNull Long questionId,
-        @NotNull @Min(1) @Max(3) Integer level
+        @NotNull @Min(1) @Max(3) Integer level,
+        Long examId
 ) {
 }

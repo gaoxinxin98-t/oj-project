@@ -1,4 +1,4 @@
-CREATE TABLE ai_request_log (
+CREATE TABLE IF NOT EXISTS ai_request_log (
   id BIGINT PRIMARY KEY,
   user_id BIGINT NOT NULL,
   ip VARCHAR(64),
@@ -13,5 +13,8 @@ CREATE TABLE ai_request_log (
   status VARCHAR(32) NOT NULL,
   error_message VARCHAR(512),
   latency_ms BIGINT,
-  created_time DATETIME NOT NULL
+  created_time DATETIME NOT NULL,
+  KEY idx_ai_request_log_user_time (user_id, created_time),
+  KEY idx_ai_request_log_scene_time (scene, created_time),
+  KEY idx_ai_request_log_question (question_id)
 );

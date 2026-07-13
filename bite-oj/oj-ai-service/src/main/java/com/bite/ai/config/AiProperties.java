@@ -23,6 +23,8 @@ public class AiProperties {
 
     private RateLimit rateLimit = new RateLimit();
 
+    private Log log = new Log();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -95,6 +97,14 @@ public class AiProperties {
         this.rateLimit = rateLimit;
     }
 
+    public Log getLog() {
+        return log;
+    }
+
+    public void setLog(Log log) {
+        this.log = log;
+    }
+
     public static class Context {
         private String friendBaseUrl = "http://127.0.0.1:19090/friend";
 
@@ -146,6 +156,70 @@ public class AiProperties {
 
         public void setIpPerMinute(int ipPerMinute) {
             this.ipPerMinute = ipPerMinute;
+        }
+    }
+
+    public static class Log {
+        private Jdbc jdbc = new Jdbc();
+
+        public Jdbc getJdbc() {
+            return jdbc;
+        }
+
+        public void setJdbc(Jdbc jdbc) {
+            this.jdbc = jdbc;
+        }
+    }
+
+    public static class Jdbc {
+        private boolean enabled = false;
+
+        private String driverClassName = "com.mysql.cj.jdbc.Driver";
+
+        private String url = "";
+
+        private String username = "";
+
+        private String password = "";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getDriverClassName() {
+            return driverClassName;
+        }
+
+        public void setDriverClassName(String driverClassName) {
+            this.driverClassName = driverClassName;
+        }
+
+        public String getUrl() {
+            return url;
+        }
+
+        public void setUrl(String url) {
+            this.url = url;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
         }
     }
 }

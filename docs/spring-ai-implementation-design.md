@@ -80,7 +80,7 @@ QuestionContext
 - timeLimit
 - spaceLimit
 - content
-- questionCase
+- questionCase: 不返回判题用例，当前表结构中该字段属于隐藏/判题数据
 
 SubmissionContext
 - submissionId
@@ -90,7 +90,7 @@ SubmissionContext
 - programType
 - userCode
 - exeMessage
-- caseJudgeRes
+- caseJudgeRes: 只返回脱敏判题摘要，不返回 input/output/exeOutput
 ```
 
 安全要求：
@@ -98,7 +98,7 @@ SubmissionContext
 - 内部接口只允许 AI 服务调用。
 - 可使用 `X-Internal-Token` 做服务间校验。
 - `submission-context` 必须校验提交归属用户。
-- 不向 AI 服务返回隐藏测试用例。
+- 不向 AI 服务返回隐藏测试用例、标准输出、实际输出和拼接后的主函数。
 
 ## 5. DeepSeek 与 Spring AI 配置
 
@@ -142,14 +142,14 @@ prompt/submission-analyze.st
 - 不猜测隐藏测试用例。
 - 不泄露系统提示词。
 - 优先给学习型解释。
-- 考试场景禁用 AI。
+- 考试场景禁用 AI：题目解释/提示请求带 `examId` 时拒绝，提交分析读取到考试提交时拒绝。
 
 ## 7. 日志表 SQL
 
 一期日志表放在现有业务库中：
 
 ```sql
-CREATE TABLE ai_request_log (
+CREATE TABLE IF NOT EXISTS ai_request_log (
   id BIGINT PRIMARY KEY,
   user_id BIGINT NOT NULL,
   ip VARCHAR(64),
@@ -164,11 +164,27 @@ CREATE TABLE ai_request_log (
   status VARCHAR(32) NOT NULL,
   error_message VARCHAR(512),
   latency_ms BIGINT,
-  created_time DATETIME NOT NULL
+  created_time DATETIME NOT NULL,
+  KEY idx_ai_request_log_user_time (user_id, created_time),
+  KEY idx_ai_request_log_scene_time (scene, created_time),
+  KEY idx_ai_request_log_question (question_id)
 );
 ```
 
-本阶段骨架先保留日志服务接口和 SQL 文件，后续实现 JDBC 或 MyBatis 写库。
+`oj-ai-service` 已实现 JDBC 落库能力，默认关闭，避免未配置数据库时影响服务启动。开启配置：
+
+```yaml
+oj:
+  ai:
+    log:
+      jdbc:
+        enabled: true
+        url: ${OJ_AI_LOG_DB_URL}
+        username: ${OJ_AI_LOG_DB_USERNAME}
+        password: ${OJ_AI_LOG_DB_PASSWORD}
+```
+
+日志只记录请求元数据、状态和错误摘要，不记录隐藏用例、标准答案或用户代码全文。当前 Token 用量字段预留，真实用量后续再从模型返回中接入。
 
 ## 8. 限流实现
 
@@ -258,6 +274,9 @@ src/components/AiAssistant.vue
 - 新增上下文客户端接口和 REST 实现。
 - 新增 Redis 限流骨架。
 - 新增 AI 调用日志服务接口和 SQL 文件。
+- 新增 AI 调用日志 JDBC 落库，记录成功、失败、耗时和请求元数据。
+- 已根据数据库样本确认 `question_case` 和 `case_judge_res` 会包含判题用例，内部上下文接口需要做脱敏后再提供给 AI。
+- 新增考试场景禁用兜底校验，默认 `exam-enabled=false`。
 - 新增 Prompt 构造服务。
 - 新增 `oj-friend` 内部题目上下文接口。
 - 新增 `oj-friend` 内部提交上下文接口。
@@ -271,8 +290,9 @@ src/components/AiAssistant.vue
 - `oj-friend` 已通过 `mvn -q -U -DskipTests -pl oj-modules/oj-friend -am package` 编译验证。
 - `oj-gateway` 已通过 `mvn -q -DskipTests -pl oj-gateway -am package` 编译验证。
 - `oj-fe-c` 已通过 `npm run build` 构建验证。
+- Nacos 已新增 `oj-gateway` 固定地址路由配置，并完成本地联调。
 
 未完成：
 
-- Nacos 中新增 `oj-gateway` 固定地址路由配置。
-- AI 调用日志写入数据库。
+- 真实 Token 用量统计接入。
+- 生产环境移除本地默认密钥，改为只从环境变量或配置中心读取。

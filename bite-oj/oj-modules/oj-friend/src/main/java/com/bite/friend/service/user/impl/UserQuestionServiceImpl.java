@@ -101,7 +101,44 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
         }
         AiSubmissionContextVO contextVO = new AiSubmissionContextVO();
         BeanUtil.copyProperties(userSubmit, contextVO);
+        contextVO.setCaseJudgeRes(buildSafeCaseJudgeSummary(userSubmit.getCaseJudgeRes()));
         return contextVO;
+    }
+
+    private String buildSafeCaseJudgeSummary(String caseJudgeRes) {
+        if (StrUtil.isBlank(caseJudgeRes)) {
+            return "无逐用例判题明细。";
+        }
+        try {
+            List<UserExeResult> resultList = JSON.parseArray(caseJudgeRes, UserExeResult.class);
+            if (CollectionUtil.isEmpty(resultList)) {
+                return "无逐用例判题明细。";
+            }
+            int passedCount = 0;
+            StringBuilder caseStatus = new StringBuilder();
+            for (int index = 0; index < resultList.size(); index++) {
+                UserExeResult result = resultList.get(index);
+                boolean passed = normalizeOutput(result.getOutput()).equals(normalizeOutput(result.getExeOutput()));
+                if (passed) {
+                    passedCount++;
+                }
+                if (index > 0) {
+                    caseStatus.append("；");
+                }
+                caseStatus.append("用例").append(index + 1).append(": ").append(passed ? "通过" : "未通过");
+            }
+            return "共" + resultList.size()
+                    + "个用例，通过" + passedCount
+                    + "个，未通过" + (resultList.size() - passedCount)
+                    + "个。" + caseStatus + "。原始输入、期望输出和实际输出已隐藏。";
+        } catch (Exception exception) {
+            log.warn("Failed to sanitize AI case judge result", exception);
+            return "判题明细解析失败，原始用例数据已隐藏。";
+        }
+    }
+
+    private String normalizeOutput(String output) {
+        return StrUtil.trimToEmpty(output).replace("\r\n", "\n");
     }
 
     private JudgeSubmitDTO assembleJudgeSubmitDTO(UserSubmitDTO submitDTO) {

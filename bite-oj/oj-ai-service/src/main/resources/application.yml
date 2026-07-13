@@ -34,3 +34,10 @@ oj:
       enabled: ${OJ_AI_RATE_LIMIT_ENABLED:false}
       user-per-minute: 5
       ip-per-minute: 20
+    log:
+      jdbc:
+        enabled: ${OJ_AI_LOG_JDBC_ENABLED:true}
+        driver-class-name: ${OJ_AI_LOG_DB_DRIVER:com.mysql.cj.jdbc.Driver}
+        url: ${OJ_AI_LOG_DB_URL:jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai}
+        username: ${OJ_AI_LOG_DB_USERNAME:ojtest}
+        password: ${OJ_AI_LOG_DB_PASSWORD:123456}

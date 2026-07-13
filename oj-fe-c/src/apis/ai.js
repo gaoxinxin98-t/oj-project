@@ -2,20 +2,24 @@ import service from "@/utils/request";
 
 const AI_REQUEST_TIMEOUT = 60000;
 
-export function explainQuestionService(questionId) {
+function withExamId(data, examId) {
+  return examId ? { ...data, examId } : data;
+}
+
+export function explainQuestionService(questionId, examId) {
   return service({
     url: "/ai/question/explain",
     method: "post",
-    data: { questionId },
+    data: withExamId({ questionId }, examId),
     timeout: AI_REQUEST_TIMEOUT,
   });
 }
 
-export function hintQuestionService(questionId, level) {
+export function hintQuestionService(questionId, level, examId) {
   return service({
     url: "/ai/question/hint",
     method: "post",
-    data: { questionId, level },
+    data: withExamId({ questionId, level }, examId),
     timeout: AI_REQUEST_TIMEOUT,
   });
 }
