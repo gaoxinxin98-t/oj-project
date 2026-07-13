@@ -125,7 +125,7 @@ free -h
 | 5672  | RabbitMQ AMQP，判题时需要                                |
 | 15672 | RabbitMQ 管理后台                                        |
 | 9200  | Elasticsearch，题目搜索时需要                            |
-| 8081  | XXL-JOB 管理后台，映射到容器内 8080，避免占用已有的 8080 |
+| 8080  | XXL-JOB 管理后台，映射到容器内 8080，避免占用已有的 8080 |
 
 如果启用了 UFW，按端口放行核心服务：
 
@@ -188,10 +188,10 @@ services:
     image: mysql:5.7
     container_name: oj-mysql
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 384m
     environment:
       TZ: Asia/Shanghai
-      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_ROOT_PASSWORD: 1396778Tyj@
     ports:
       - "3306:3306"
     volumes:
@@ -208,18 +208,18 @@ services:
     image: redis:7
     container_name: oj-redis
     restart: unless-stopped
-    mem_limit: 160m
+    mem_limit: 128m
     ports:
       - "6379:6379"
     volumes:
       - ./redis/data:/data
-    command: redis-server --requirepass 123456 --maxmemory 128mb --maxmemory-policy allkeys-lru --appendonly no
+    command: redis-server --requirepass 123456 --maxmemory 96mb --maxmemory-policy allkeys-lru --appendonly no
 
   nacos:
     image: nacos/nacos-server:v2.2.2
     container_name: oj-nacos
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 768m
     depends_on:
       - mysql
     environment:
@@ -232,7 +232,7 @@ services:
       MYSQL_SERVICE_PORT: 3306
       MYSQL_SERVICE_DB_NAME: bitoj_nacos_local
       MYSQL_SERVICE_USER: ojtest
-      MYSQL_SERVICE_PASSWORD: 123456
+      MYSQL_SERVICE_PASSWORD: 1396778Tyj@
       NACOS_AUTH_ENABLE: "true"
       NACOS_AUTH_TOKEN: "Tml0T2otTmFjb3MtU2VjcmV0LUtleS1Gb3ItRGV2LUVudmlyb25tZW50LTIwMjY="
       NACOS_AUTH_IDENTITY_KEY: "bitoj"
@@ -245,11 +245,11 @@ services:
     image: rabbitmq:3.8.30-management
     container_name: oj-rabbitmq
     restart: "no"
-    mem_limit: 384m
+    mem_limit: 256m
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin
-      RABBITMQ_VM_MEMORY_HIGH_WATERMARK: 0.25
+      RABBITMQ_VM_MEMORY_HIGH_WATERMARK: 0.20
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -258,10 +258,10 @@ services:
     image: elasticsearch:8.5.3
     container_name: oj-elasticsearch
     restart: "no"
-    mem_limit: 768m
+    mem_limit: 512m
     environment:
       discovery.type: single-node
-      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+      ES_JAVA_OPTS: "-Xms256m -Xmx256m"
       xpack.security.enabled: "false"
     ports:
       - "9200:9200"
@@ -272,15 +272,15 @@ services:
     image: xuxueli/xxl-job-admin:2.4.0
     container_name: oj-xxl-job
     restart: "no"
-    mem_limit: 384m
+    mem_limit: 320m
     depends_on:
       - mysql
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
       SPRING_DATASOURCE_USERNAME: ojtest
-      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_DATASOURCE_PASSWORD: 1396778Tyj@
     ports:
-      - "8081:8080"
+      - "8080:8080"
 ```
 
 关键点：
@@ -296,7 +296,7 @@ services:
 ```bash
 cd /opt/oj-middleware
 sudo docker compose up -d mysql
-sudo docker exec -it oj-mysql mysql -uroot -p123456
+sudo docker exec -it oj-mysql mysql -uroot -p1396778Tyj@
 ```
 
 执行：
@@ -306,7 +306,7 @@ CREATE DATABASE bitoj DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE DATABASE bitoj_nacos_local DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE DATABASE xxl_job DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 
-CREATE USER 'ojtest'@'%' IDENTIFIED BY '123456';
+CREATE USER 'ojtest'@'%' IDENTIFIED BY '1396778Tyj@';
 GRANT ALL PRIVILEGES ON bitoj.* TO 'ojtest'@'%';
 GRANT ALL PRIVILEGES ON bitoj_nacos_local.* TO 'ojtest'@'%';
 GRANT ALL PRIVILEGES ON xxl_job.* TO 'ojtest'@'%';
@@ -327,7 +327,7 @@ sudo docker pull nacos/nacos-server:v2.2.2
 sudo docker create --name nacos-tmp nacos/nacos-server:v2.2.2
 sudo docker cp nacos-tmp:/home/nacos/conf/mysql-schema.sql ./nacos-mysql.sql
 sudo docker rm nacos-tmp
-sudo docker exec -i oj-mysql mysql -uroot -p123456 bitoj_nacos_local < nacos-mysql.sql
+sudo docker exec -i oj-mysql mysql -uroot -p1396778Tyj@ bitoj_nacos_local < nacos-mysql.sql
 ```
 
 如果要启动 XXL-JOB，再导入 XXL-JOB 表结构：
@@ -335,13 +335,13 @@ sudo docker exec -i oj-mysql mysql -uroot -p123456 bitoj_nacos_local < nacos-mys
 ```bash
 cd /opt/oj-middleware
 curl -L -o xxl-job.sql https://raw.githubusercontent.com/xuxueli/xxl-job/2.4.0/doc/db/tables_xxl_job.sql
-sudo docker exec -i oj-mysql mysql -uroot -p123456 xxl_job < xxl-job.sql
+sudo docker exec -i oj-mysql mysql -uroot -p1396778Tyj@ xxl_job < xxl-job.sql
 ```
 
 业务库 `bitoj` 需要导入你的业务表和初始数据。建议用你开发阶段已经能跑通的数据库导出文件：
 
 ```bash
-sudo docker exec -i oj-mysql mysql -uroot -p123456 bitoj < bitoj.sql
+sudo docker exec -i oj-mysql mysql -uroot -p1396778Tyj@ bitoj < bitoj.sql
 ```
 
 也可以从本地 Windows 导入：
@@ -388,7 +388,7 @@ sudo docker compose up -d xxl-job
 ```bash
 curl http://127.0.0.1:8848/nacos
 sudo docker exec -it oj-redis redis-cli -a 123456 ping
-sudo docker exec -it oj-mysql mysql -uojtest -p123456 -e "show databases;"
+sudo docker exec -it oj-mysql mysql -uojtest -p1396778Tyj@ -e "show databases;"
 ```
 
 查看资源：
@@ -397,6 +397,17 @@ sudo docker exec -it oj-mysql mysql -uojtest -p123456 -e "show databases;"
 free -h
 sudo docker stats --no-stream
 ```
+
+如果 Nacos 控制台一直转圈，先看 `oj-nacos` 是否接近内存上限：
+
+```bash
+curl -m 8 -I http://127.0.0.1:8848/nacos/
+curl -m 8 http://127.0.0.1:8848/nacos/v1/console/health/readiness
+sudo docker logs --tail=120 oj-nacos
+sudo docker stats --no-stream
+```
+
+在 1.6GiB 内存服务器上，`512m` 容易让 Nacos 卡在高 CPU 和高内存状态；当前建议给 Nacos `768m`，JVM 仍保持 `JVM_XMX: 256m`。
 
 ## 8. Nacos 配置
 
@@ -411,7 +422,7 @@ http://服务器IP:8848/nacos
 ```text
 服务器 IP: 182.92.63.110
 Nacos 控制台: http://182.92.63.110:8848/nacos
-命名空间 ID: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
+命名空间: public/default（当前 bootstrap.yml 未配置 namespace）
 Group: DEFAULT_GROUP
 配置格式: YAML
 Nacos 账号/密码: nacos / nacosbitoj_8
@@ -486,7 +497,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
-    password: 123456
+    password: 1396778Tyj@
   data:
     redis:
       host: 182.92.63.110
@@ -511,7 +522,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
-    password: 123456
+    password: 1396778Tyj@
   data:
     redis:
       host: 182.92.63.110
@@ -555,7 +566,7 @@ file:
 
 ### oj-job-local.yaml
 
-`oj-job` 第一期可以先不启动。要启动时，先启动服务器上的 XXL-JOB；本文档把 XXL-JOB 映射到了 `8081`。
+`oj-job` 第一期可以先不启动。要启动时，先启动服务器上的 XXL-JOB；本文档把 XXL-JOB 映射到了 `8080`。
 
 ```yaml
 server:
@@ -566,7 +577,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
-    password: 123456
+    password: 1396778Tyj@
   data:
     redis:
       host: 182.92.63.110
@@ -580,7 +591,7 @@ jwt:
 xxl:
   job:
     admin:
-      addresses: http://182.92.63.110:8081/xxl-job-admin
+      addresses: http://182.92.63.110:8080/xxl-job-admin
     accessToken: default_token
     executor:
       appname: oj-job
@@ -604,7 +615,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
     username: ojtest
-    password: 123456
+    password: 1396778Tyj@
   rabbitmq:
     host: 182.92.63.110
     port: 5672
