@@ -61,6 +61,7 @@ public class DefaultAiRequestLogService implements AiRequestLogService {
                       String model, Integer promptTokens, Integer completionTokens,
                       String status, String errorMessage, long latencyMs) {
         AiProperties.Jdbc jdbc = properties.getLog().getJdbc();
+        // 日志落库可以按环境关闭；关闭时不影响 AI 正常返回。
         if (!jdbc.isEnabled() || !StringUtils.hasText(jdbc.getUrl())) {
             return null;
         }
@@ -90,6 +91,7 @@ public class DefaultAiRequestLogService implements AiRequestLogService {
             }
             return requestId;
         } catch (Exception exception) {
+            // 日志写入失败不能影响用户侧 AI 调用，只保留服务端告警。
             log.warn("failed to write ai request log requestId={} status={}", requestId, status, exception);
             return null;
         }

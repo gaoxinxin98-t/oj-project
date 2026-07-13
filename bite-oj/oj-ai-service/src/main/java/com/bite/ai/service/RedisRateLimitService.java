@@ -29,6 +29,7 @@ public class RedisRateLimitService implements RateLimitService {
         if (!properties.getRateLimit().isEnabled()) {
             return;
         }
+        // 使用分钟桶做轻量限流，避免单个用户或 IP 短时间内刷爆模型接口。
         String minute = LocalDateTime.now().format(MINUTE_FORMATTER);
         checkKey("ai:limit:user:" + userId + ":" + minute, properties.getRateLimit().getUserPerMinute());
         if (StringUtils.hasText(ip)) {
@@ -39,6 +40,7 @@ public class RedisRateLimitService implements RateLimitService {
     private void checkKey(String key, int limit) {
         Long count = redisTemplate.opsForValue().increment(key);
         if (count != null && count == 1L) {
+            // 过期时间略长于 1 分钟，防止边界时间产生残留 key。
             redisTemplate.expire(key, Duration.ofMinutes(2));
         }
         if (count != null && count > limit) {

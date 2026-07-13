@@ -3,6 +3,7 @@ import service from "@/utils/request";
 const AI_REQUEST_TIMEOUT = 60000;
 
 function withExamId(data, examId) {
+  // 考试场景把 examId 一起传给后端，后端会做禁用兜底。
   return examId ? { ...data, examId } : data;
 }
 

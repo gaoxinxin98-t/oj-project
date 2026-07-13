@@ -91,7 +91,9 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
 
     @Override
     public AiSubmissionContextVO aiSubmissionContext(Long questionId, Long submissionId) {
+        // 1. 从线程上下文取当前登录用户，保证只能读取自己的提交。
         Long userId = ThreadLocalUtil.get(Constants.USER_ID, Long.class);
+        // 2. 用 submitId + questionId + userId 精确定位提交记录。
         UserSubmit userSubmit = userSubmitMapper.selectOne(new LambdaQueryWrapper<UserSubmit>()
                 .eq(UserSubmit::getSubmitId, submissionId)
                 .eq(UserSubmit::getQuestionId, questionId)
@@ -99,6 +101,7 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
         if (userSubmit == null) {
             throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
         }
+        // 3. 复制提交上下文后，立刻把判题明细改成安全摘要。
         AiSubmissionContextVO contextVO = new AiSubmissionContextVO();
         BeanUtil.copyProperties(userSubmit, contextVO);
         contextVO.setCaseJudgeRes(buildSafeCaseJudgeSummary(userSubmit.getCaseJudgeRes()));
@@ -106,6 +109,8 @@ public class UserQuestionServiceImpl implements IUserQuestionService {
     }
 
     private String buildSafeCaseJudgeSummary(String caseJudgeRes) {
+        // 发送给 AI 前先把逐用例明细压缩为通过/未通过摘要。
+        // 禁止暴露隐藏用例的输入、期望输出和实际输出。
         if (StrUtil.isBlank(caseJudgeRes)) {
             return "无逐用例判题明细。";
         }

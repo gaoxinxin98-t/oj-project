@@ -96,13 +96,15 @@ public class QuestionServiceImpl implements IQuestionService {
 
     @Override
     public AiQuestionContextVO aiQuestionContext(Long questionId) {
+        // 1. 查询题目基础信息，作为 AI 解释和提示的输入。
         Question question = questionMapper.selectById(questionId);
         if (question == null) {
             throw new ServiceException(ResultCode.FAILED_NOT_EXISTS);
         }
+        // 2. 先复用实体字段，再移除不应该给 AI 的内容。
         AiQuestionContextVO contextVO = new AiQuestionContextVO();
         BeanUtil.copyProperties(question, contextVO);
-        // questionCase is judge data in the current schema, not public sample data.
+        // 这些字段可能包含判题数据或平台脚手架，AI 只需要可见题面即可。
         contextVO.setQuestionCase(null);
         contextVO.setDefaultCode(null);
         contextVO.setMainFuc(null);

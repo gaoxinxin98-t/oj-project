@@ -32,7 +32,9 @@ public class AiContextController {
     @GetMapping("/question-context")
     public R<AiQuestionContextVO> questionContext(@RequestParam Long questionId,
                                                   @RequestHeader("X-Internal-Token") String requestToken) {
+        // 1. 先校验服务间 token，确认调用方是 oj-ai-service。
         checkInternalToken(requestToken);
+        // 2. 返回题目上下文，具体字段脱敏在 QuestionServiceImpl 中完成。
         return R.ok(questionService.aiQuestionContext(questionId));
     }
 
@@ -40,11 +42,14 @@ public class AiContextController {
     public R<AiSubmissionContextVO> submissionContext(@RequestParam Long questionId,
                                                       @RequestParam Long submissionId,
                                                       @RequestHeader("X-Internal-Token") String requestToken) {
+        // 1. 提交上下文包含用户代码，必须先校验内部调用身份。
         checkInternalToken(requestToken);
+        // 2. 返回当前用户自己的提交上下文，具体归属校验在 UserQuestionServiceImpl 中完成。
         return R.ok(userQuestionService.aiSubmissionContext(questionId, submissionId));
     }
 
     private void checkInternalToken(String requestToken) {
+        // 内部上下文接口只允许 oj-ai-service 调用，不能作为公开数据接口暴露。
         if (StrUtil.isBlank(internalToken) || !internalToken.equals(requestToken)) {
             throw new ServiceException(ResultCode.FAILED_UNAUTHORIZED);
         }

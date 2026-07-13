@@ -224,6 +224,7 @@ async function getQuestionResult() {
 }
 
 function openAiExplain() {
+  // 打开通用 AI 抽屉，具体请求由 explainQuestionService 发起。
   aiAssistantRef.value.open({
     title: "AI解释",
     request: () => explainQuestionService(questionId, examId),
@@ -231,6 +232,7 @@ function openAiExplain() {
 }
 
 function openAiHint(level) {
+  // 分层提示通过 level 区分提示深度：1 方向，2 算法，3 关键步骤。
   aiAssistantRef.value.open({
     title: `AI提示${level}`,
     request: () => hintQuestionService(questionId, level, examId),
@@ -238,6 +240,7 @@ function openAiHint(level) {
 }
 
 function openAiAnalyze() {
+  // 错误分析必须绑定一次具体提交，否则后端无法确认用户代码和判题结果。
   if (!userQuestionResultVO.value.submitId) {
     ElMessage.warning("请等待本次提交结果生成后再分析")
     return

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 public class PromptService {
 
     public String systemPrompt() {
+        // 系统提示词是所有场景共用的安全边界，优先约束模型不要越过 OJ 规则。
         return """
                 You are an online judge learning assistant.
                 Explain problems and errors for learning purposes only.
@@ -55,6 +56,7 @@ public class PromptService {
     }
 
     public String buildSubmissionAnalyzePrompt(QuestionContext question, SubmissionContext submission) {
+        // 提交分析只能使用脱敏后的判题摘要，不能把隐藏用例或标准输出交给模型。
         return """
                 Analyze why this submission may have failed. Reply in Chinese.
                 Explain likely causes and modification directions.
