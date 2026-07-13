@@ -1,4 +1,4 @@
-# Spring AI 二期开发计划
+﻿# Spring AI 二期开发计划
 
 ## 1. 二期目标
 
@@ -9,7 +9,7 @@
 ### P0：一期收尾与上线准备
 
 - 接入真实 Token 用量统计，写入 `ai_request_log.prompt_tokens`、`completion_tokens`、`total_tokens`。
-- 清理本地默认密钥、数据库密码和内部 token，改为只走环境变量或 Nacos。
+- 本地开发通过被 Git 忽略的 `application-local.yml` 保留 API Key、数据库密码、Redis 密码和 internal-token，降低联调成本；提交到远端的配置只保留占位符。
 - 增加 AI 调用日志查询 SQL 或管理接口，便于排查问题。
 
 ### P1：管理端 AI 能力
@@ -28,7 +28,8 @@
 ### P3：RAG / 知识库增强
 
 - 优先接入题库题解、算法知识点、平台说明文档。
-- 评估使用 Elasticsearch 或向量库做检索增强。
+- 使用 Redis Stack 向量库做检索增强，不使用普通 Redis KV 充当向量库。
+- 管理端提供知识导入、检索验证和分片删除能力。
 - AI 回复需引用检索到的知识点，不直接编造平台规则。
 
 ## 3. 接口草案
@@ -48,6 +49,14 @@ POST /system/ai/admin/case/generate
 POST /friend/ai/question/explain/stream
 POST /friend/ai/submission/analyze/stream
 POST /system/ai/admin/solution/generate/stream
+```
+
+Redis Stack 知识库管理接口：
+
+```http
+POST /system/ai/admin/knowledge/import
+POST /system/ai/admin/knowledge/search
+POST /system/ai/admin/knowledge/delete
 ```
 
 ## 4. 后端设计要点
@@ -80,8 +89,9 @@ POST /system/ai/admin/solution/generate/stream
 - 管理端是否允许生成完整 Java 参考代码？
 - 测试用例生成是否需要自动写入题目表，还是只提供草稿？
 - 二期是否优先做流式输出，还是先做管理端提效？
-- RAG 知识库第一批资料来源是题解、课程资料，还是题库内容？
+- RAG 知识库第一批资料来源是题解、课程资料，还是题库内容？当前已提供手动导入入口，可先导入算法知识和平台说明验证链路。
+- 标签推荐是否要进入题目数据模型？当前题目表没有标签/知识点字段，第一版只能展示草稿和应用推荐难度；若要真正落库，需要新增轻量字段或设计规范标签表。
 
 ## 8. 推荐下一步
 
-建议先做 P0，然后进入 P1 的“题目描述优化 + 标签推荐”。这两项风险较低、收益明显，也能复用一期已有的 `oj-ai-service`、网关鉴权、日志和前端 AI 面板能力。
+当前 P0/P1/P2/P3 的核心链路已完成第一版实现。下一步建议优先补齐标签落库闭环、EmbeddingModel 配置方案、知识文档元数据表和 Redis Stack 批量重建流程。

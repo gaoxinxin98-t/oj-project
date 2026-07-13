@@ -8,15 +8,24 @@ import com.bite.ai.domain.context.SubmissionContext;
 import com.bite.ai.domain.dto.QuestionExplainRequest;
 import com.bite.ai.domain.dto.QuestionHintRequest;
 import com.bite.ai.domain.dto.SubmissionAnalyzeRequest;
+import com.bite.ai.domain.dto.AdminCaseGenerateRequest;
+import com.bite.ai.domain.dto.AdminQuestionOptimizeRequest;
+import com.bite.ai.domain.dto.AdminSolutionGenerateRequest;
+import com.bite.ai.domain.dto.AdminTagRecommendRequest;
 import com.bite.ai.domain.enums.AiScene;
 import com.bite.ai.domain.vo.AiResponse;
 import com.bite.ai.exception.AiException;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import reactor.core.publisher.Flux;
 
 @Service
-public class ChatAiAssistantService implements AiAssistantService {
+public class ChatAiAssistantService implements AiAssistantService, AiAdminAssistantService {
+
+    private static final String ADMIN_IDENTITY = "2";
 
     private final ChatClient chatClient;
 
@@ -30,18 +39,22 @@ public class ChatAiAssistantService implements AiAssistantService {
 
     private final AiRequestLogService logService;
 
+    private final KnowledgeService knowledgeService;
+
     public ChatAiAssistantService(ChatClient.Builder chatClientBuilder,
                                   AiProperties properties,
                                   FriendContextClient friendContextClient,
                                   PromptService promptService,
                                   RateLimitService rateLimitService,
-                                  AiRequestLogService logService) {
+                                  AiRequestLogService logService,
+                                  KnowledgeService knowledgeService) {
         this.chatClient = chatClientBuilder.build();
         this.properties = properties;
         this.friendContextClient = friendContextClient;
         this.promptService = promptService;
         this.rateLimitService = rateLimitService;
         this.logService = logService;
+        this.knowledgeService = knowledgeService;
     }
 
     @Override
@@ -57,8 +70,9 @@ public class ChatAiAssistantService implements AiAssistantService {
             // 3. 从 oj-friend 获取脱敏后的题目上下文。
             QuestionContext context = friendContextClient.getQuestionContext(requestContext, request.questionId());
             // 4. 构造题目解释 Prompt 并调用模型。
-            String answer = callModel(promptService.buildQuestionExplainPrompt(context));
-            AiResponse response = response(scene, answer);
+            ModelCallResult result = callModel(enhancePrompt(context.title(), context.content(),
+                    promptService.buildQuestionExplainPrompt(context)));
+            AiResponse response = response(scene, result);
             // 5. 成功写入 AI 调用日志，生成 requestId 便于排查。
             Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
                     request.questionId(), null, elapsed(startTime), response);
@@ -83,8 +97,9 @@ public class ChatAiAssistantService implements AiAssistantService {
             // 3. 提示只需要题目上下文和提示等级，不读取提交代码。
             QuestionContext context = friendContextClient.getQuestionContext(requestContext, request.questionId());
             // 4. 根据 level 生成不同深度的提示 Prompt。
-            String answer = callModel(promptService.buildQuestionHintPrompt(context, request.level()));
-            AiResponse response = response(scene, answer);
+            ModelCallResult result = callModel(enhancePrompt(context.title(), context.content(),
+                    promptService.buildQuestionHintPrompt(context, request.level())));
+            AiResponse response = response(scene, result);
             // 5. 记录成功日志，响应里带回 requestId。
             Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
                     request.questionId(), null, elapsed(startTime), response);
@@ -114,8 +129,9 @@ public class ChatAiAssistantService implements AiAssistantService {
             // 5. 限制用户代码长度，防止 prompt 过大或模型调用成本失控。
             validateCodeLength(submissionContext.userCode());
             // 6. 使用脱敏判题摘要和用户代码构造分析 Prompt。
-            String answer = callModel(promptService.buildSubmissionAnalyzePrompt(questionContext, submissionContext));
-            AiResponse response = response(scene, answer);
+            ModelCallResult result = callModel(enhancePrompt(questionContext.title(), questionContext.content(),
+                    promptService.buildSubmissionAnalyzePrompt(questionContext, submissionContext)));
+            AiResponse response = response(scene, result);
             // 7. 成功写日志，submissionId 会一起落库。
             Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
                     request.questionId(), request.submissionId(), elapsed(startTime), response);
@@ -123,6 +139,182 @@ public class ChatAiAssistantService implements AiAssistantService {
         } catch (RuntimeException exception) {
             logService.failure(requestContext.userId(), requestContext.ip(), scene,
                     request.questionId(), request.submissionId(), elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public Flux<String> streamExplainQuestion(AiRequestContext requestContext, QuestionExplainRequest request) {
+        AiScene scene = AiScene.QUESTION_EXPLAIN;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepare(requestContext);
+            validateExamScene(request.examId());
+            QuestionContext context = friendContextClient.getQuestionContext(requestContext, request.questionId());
+            return streamModel(promptService.systemPrompt(), enhancePrompt(context.title(), context.content(),
+                            promptService.buildQuestionExplainPrompt(context)))
+                    .doOnComplete(() -> logService.success(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), null, elapsed(startTime), response(scene, new ModelCallResult("", 0, 0))))
+                    .doOnError(exception -> logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), null, elapsed(startTime), errorMessage(toRuntimeException(exception))));
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public Flux<String> streamAnalyzeSubmission(AiRequestContext requestContext, SubmissionAnalyzeRequest request) {
+        AiScene scene = AiScene.SUBMISSION_ANALYZE;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepare(requestContext);
+            QuestionContext questionContext = friendContextClient.getQuestionContext(requestContext, request.questionId());
+            SubmissionContext submissionContext = friendContextClient.getSubmissionContext(
+                    requestContext, request.questionId(), request.submissionId());
+            validateSubmissionOwner(requestContext.userId(), submissionContext);
+            validateExamScene(submissionContext.examId());
+            validateCodeLength(submissionContext.userCode());
+            return streamModel(promptService.systemPrompt(), enhancePrompt(questionContext.title(), questionContext.content(),
+                            promptService.buildSubmissionAnalyzePrompt(questionContext, submissionContext)))
+                    .doOnComplete(() -> logService.success(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), request.submissionId(), elapsed(startTime), response(scene, new ModelCallResult("", 0, 0))))
+                    .doOnError(exception -> logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), request.submissionId(), elapsed(startTime), errorMessage(toRuntimeException(exception))));
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), request.submissionId(), elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public AiResponse optimizeQuestion(AiRequestContext requestContext, String userIdentity,
+                                       AdminQuestionOptimizeRequest request) {
+        AiScene scene = AiScene.ADMIN_QUESTION_OPTIMIZE;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepareAdmin(requestContext, userIdentity);
+            ModelCallResult result = callModel(promptService.adminSystemPrompt(),
+                    enhancePrompt(request.title(), request.content(), promptService.buildAdminQuestionOptimizePrompt(
+                            request.title(),
+                            request.difficulty(),
+                            request.timeLimit(),
+                            request.spaceLimit(),
+                            request.content())));
+            AiResponse response = response(scene, result);
+            Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), response);
+            return withRequestId(response, requestId);
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public AiResponse recommendTags(AiRequestContext requestContext, String userIdentity,
+                                    AdminTagRecommendRequest request) {
+        AiScene scene = AiScene.ADMIN_TAG_RECOMMEND;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepareAdmin(requestContext, userIdentity);
+            ModelCallResult result = callModel(promptService.adminSystemPrompt(),
+                    enhancePrompt(request.title(), request.content(), promptService.buildAdminTagRecommendPrompt(
+                            request.title(),
+                            request.difficulty(),
+                            request.timeLimit(),
+                            request.spaceLimit(),
+                            request.content())));
+            AiResponse response = response(scene, result);
+            Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), response);
+            return withRequestId(response, requestId);
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public AiResponse generateSolution(AiRequestContext requestContext, String userIdentity,
+                                       AdminSolutionGenerateRequest request) {
+        AiScene scene = AiScene.ADMIN_SOLUTION_GENERATE;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepareAdmin(requestContext, userIdentity);
+            ModelCallResult result = callModel(promptService.adminSystemPrompt(),
+                    enhancePrompt(request.title(), request.content(), promptService.buildAdminSolutionGeneratePrompt(
+                            request.title(),
+                            request.difficulty(),
+                            request.timeLimit(),
+                            request.spaceLimit(),
+                            request.content(),
+                            request.defaultCode(),
+                            request.mainFuc())));
+            AiResponse response = response(scene, result);
+            Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), response);
+            return withRequestId(response, requestId);
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public AiResponse generateCases(AiRequestContext requestContext, String userIdentity,
+                                    AdminCaseGenerateRequest request) {
+        AiScene scene = AiScene.ADMIN_CASE_GENERATE;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepareAdmin(requestContext, userIdentity);
+            ModelCallResult result = callModel(promptService.adminSystemPrompt(),
+                    enhancePrompt(request.title(), request.content(), promptService.buildAdminCaseGeneratePrompt(
+                            request.title(),
+                            request.difficulty(),
+                            request.timeLimit(),
+                            request.spaceLimit(),
+                            request.content(),
+                            request.questionCase())));
+            AiResponse response = response(scene, result);
+            Long requestId = logService.success(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), response);
+            return withRequestId(response, requestId);
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
+            throw exception;
+        }
+    }
+
+    @Override
+    public Flux<String> streamGenerateSolution(AiRequestContext requestContext, String userIdentity,
+                                               AdminSolutionGenerateRequest request) {
+        AiScene scene = AiScene.ADMIN_SOLUTION_GENERATE;
+        long startTime = System.currentTimeMillis();
+        try {
+            prepareAdmin(requestContext, userIdentity);
+            return streamModel(promptService.adminSystemPrompt(),
+                    enhancePrompt(request.title(), request.content(), promptService.buildAdminSolutionGeneratePrompt(
+                            request.title(),
+                            request.difficulty(),
+                            request.timeLimit(),
+                            request.spaceLimit(),
+                            request.content(),
+                            request.defaultCode(),
+                            request.mainFuc())))
+                    .doOnComplete(() -> logService.success(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), null, elapsed(startTime), response(scene, new ModelCallResult("", 0, 0))))
+                    .doOnError(exception -> logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                            request.questionId(), null, elapsed(startTime), errorMessage(toRuntimeException(exception))));
+        } catch (RuntimeException exception) {
+            logService.failure(requestContext.userId(), requestContext.ip(), scene,
+                    request.questionId(), null, elapsed(startTime), errorMessage(exception));
             throw exception;
         }
     }
@@ -138,17 +330,61 @@ public class ChatAiAssistantService implements AiAssistantService {
         rateLimitService.check(requestContext.userId(), requestContext.ip());
     }
 
-    private String callModel(String userPrompt) {
+    private void prepareAdmin(AiRequestContext requestContext, String userIdentity) {
+        if (!properties.isEnabled() || !properties.isAdminEnabled()) {
+            throw new AiException("AI admin assistant is disabled");
+        }
+        if (!ADMIN_IDENTITY.equals(userIdentity)) {
+            throw new AiException("AI admin assistant requires administrator permission");
+        }
+        if (!StringUtils.hasText(requestContext.authorization())) {
+            throw new AiException("Authorization header is required");
+        }
+        rateLimitService.check(requestContext.userId(), requestContext.ip());
+    }
+
+    private ModelCallResult callModel(String userPrompt) {
+        return callModel(promptService.systemPrompt(), userPrompt);
+    }
+
+    private ModelCallResult callModel(String systemPrompt, String userPrompt) {
         // Spring AI ChatClient 在这里真正调用 DeepSeek。
-        return chatClient.prompt()
-                .system(promptService.systemPrompt())
+        ChatResponse chatResponse = chatClient.prompt()
+                .system(systemPrompt)
                 .user(userPrompt)
                 .call()
+                .chatResponse();
+        if (chatResponse == null || chatResponse.getResult() == null || chatResponse.getResult().getOutput() == null) {
+            throw new AiException("AI response is empty");
+        }
+        String answer = chatResponse.getResult().getOutput().getText();
+        if (answer == null) {
+            answer = "";
+        }
+        Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();
+        return new ModelCallResult(answer, tokenCount(usage == null ? null : usage.getPromptTokens()),
+                tokenCount(usage == null ? null : usage.getCompletionTokens()));
+    }
+
+    private Flux<String> streamModel(String systemPrompt, String userPrompt) {
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userPrompt)
+                .stream()
                 .content();
     }
 
-    private AiResponse response(AiScene scene, String answer) {
-        return new AiResponse(scene.name(), answer, properties.getModel(), 0, 0, null);
+    private String enhancePrompt(String title, String content, String prompt) {
+        String knowledge = knowledgeService.retrieve(title, content);
+        if (!StringUtils.hasText(knowledge)) {
+            return prompt;
+        }
+        return prompt + "\n\n" + knowledge;
+    }
+
+    private AiResponse response(AiScene scene, ModelCallResult result) {
+        return new AiResponse(scene.name(), result.answer(), properties.getModel(),
+                result.promptTokens(), result.completionTokens(), null);
     }
 
     private AiResponse withRequestId(AiResponse response, Long requestId) {
@@ -185,5 +421,19 @@ public class ChatAiAssistantService implements AiAssistantService {
         if (StringUtils.hasText(code) && code.length() > properties.getMaxInputCodeLength()) {
             throw new AiException("Submitted code is too long for AI analysis");
         }
+    }
+
+    private int tokenCount(Integer tokens) {
+        return tokens == null ? 0 : tokens;
+    }
+
+    private RuntimeException toRuntimeException(Throwable throwable) {
+        if (throwable instanceof RuntimeException runtimeException) {
+            return runtimeException;
+        }
+        return new AiException(throwable.getMessage());
+    }
+
+    private record ModelCallResult(String answer, Integer promptTokens, Integer completionTokens) {
     }
 }

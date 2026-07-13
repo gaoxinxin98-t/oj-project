@@ -1,6 +1,6 @@
-# Nacos 本地开发配置备份
+﻿# Nacos 本地开发配置备份
 
-本文保存当前本地开发使用的 Nacos 配置。Nacos 控制台地址为 `http://182.92.63.110:8848/nacos`，账号为 `nacos`，密码为 `nacosbitoj_8`。所有配置使用 `DEFAULT_GROUP`，文件类型为 `yaml`。
+本文保存当前本地开发使用的 Nacos 配置。Nacos 控制台地址为 `http://<NACOS_HOST>:8848/nacos`，账号为 `nacos`，密码为 `<NACOS_PASSWORD>`。所有配置使用 `DEFAULT_GROUP`，文件类型为 `yaml`。
 
 这些密码和 token 只用于当前本地测试环境，上线前必须替换或改为环境变量。
 
@@ -13,9 +13,9 @@ server:
 spring:
   data:
     redis:
-      host: 182.92.63.110
+      host: <SERVER_IP>
       port: 6379
-      password: 123456
+      password: <REDIS_PASSWORD>
       database: 0
 
   cloud:
@@ -25,7 +25,14 @@ spring:
 
     gateway:
       routes:
-        - id: oj-ai-service
+        - id: oj-ai-admin-service
+          uri: http://127.0.0.1:19110
+          predicates:
+            - Path=/system/ai/**
+          filters:
+            - StripPrefix=1
+
+        - id: oj-ai-friend-service
           uri: http://127.0.0.1:19110
           predicates:
             - Path=/friend/ai/**
@@ -54,7 +61,7 @@ spring:
             - StripPrefix=1
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: <JWT_SECRET>
 
 security:
   ignore:
@@ -81,9 +88,9 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: ojtest
-    password: 1396778Tyj@
+    url: jdbc:mysql://<MYSQL_HOST>:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: <MYSQL_USERNAME>
+    password: <MYSQL_PASSWORD>
 
   cloud:
     nacos:
@@ -92,16 +99,16 @@ spring:
 
   data:
     redis:
-      host: 182.92.63.110
+      host: <SERVER_IP>
       port: 6379
-      password: 123456
+      password: <REDIS_PASSWORD>
       database: 0
 
   elasticsearch:
-    uris: http://182.92.63.110:9200
+    uris: http://<ES_HOST>:9200
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: <JWT_SECRET>
 ```
 
 ## oj-friend-local.yaml
@@ -113,9 +120,9 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: ojtest
-    password: 1396778Tyj@
+    url: jdbc:mysql://<MYSQL_HOST>:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: <MYSQL_USERNAME>
+    password: <MYSQL_PASSWORD>
 
   cloud:
     nacos:
@@ -124,22 +131,22 @@ spring:
 
   data:
     redis:
-      host: 182.92.63.110
+      host: <SERVER_IP>
       port: 6379
-      password: 123456
+      password: <REDIS_PASSWORD>
       database: 0
 
   elasticsearch:
-    uris: http://182.92.63.110:9200
+    uris: http://<ES_HOST>:9200
 
   rabbitmq:
-    host: 182.92.63.110
+    host: <SERVER_IP>
     port: 5672
-    username: admin
-    password: admin
+    username: <RABBITMQ_USERNAME>
+    password: <RABBITMQ_PASSWORD>
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: <JWT_SECRET>
 
 sms:
   is-send: false
@@ -161,12 +168,12 @@ file:
     accessKeyId: ""
     accessKeySecret: ""
     bucketName: ""
-    pathPrefix: ojtest/
+    pathPrefix: <OSS_PATH_PREFIX>/
     downloadUrl: ""
 
 oj:
   ai:
-    internal-token: springai-local-token-2026
+    internal-token: <OJ_AI_INTERNAL_TOKEN>
 ```
 
 ## oj-job-local.yaml
@@ -180,9 +187,9 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: ojtest
-    password: 1396778Tyj@
+    url: jdbc:mysql://<MYSQL_HOST>:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: <MYSQL_USERNAME>
+    password: <MYSQL_PASSWORD>
 
   cloud:
     nacos:
@@ -191,19 +198,19 @@ spring:
 
   data:
     redis:
-      host: 182.92.63.110
+      host: <SERVER_IP>
       port: 6379
-      password: 123456
+      password: <REDIS_PASSWORD>
       database: 0
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: <JWT_SECRET>
 
 xxl:
   job:
     admin:
-      addresses: http://182.92.63.110:8080/xxl-job-admin
-    accessToken: default_token
+      addresses: http://<XXL_JOB_HOST>:8080/xxl-job-admin
+    accessToken: <XXL_JOB_ACCESS_TOKEN>
     executor:
       appname: oj-job
       address:
@@ -224,9 +231,9 @@ server:
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: ojtest
-    password: 1396778Tyj@
+    url: jdbc:mysql://<MYSQL_HOST>:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: <MYSQL_USERNAME>
+    password: <MYSQL_PASSWORD>
 
   cloud:
     nacos:
@@ -234,13 +241,13 @@ spring:
         ip: 127.0.0.1
 
   rabbitmq:
-    host: 182.92.63.110
+    host: <SERVER_IP>
     port: 5672
-    username: admin
-    password: admin
+    username: <RABBITMQ_USERNAME>
+    password: <RABBITMQ_PASSWORD>
 
 jwt:
-  secret: bite-oj-secret-key
+  secret: <JWT_SECRET>
 
 sandbox:
   docker:
@@ -260,6 +267,8 @@ sandbox:
 
 ## 关联说明
 
-- `oj-ai-service` 当前不接入 Nacos，端口为 `19110`，由 `oj-gateway-local.yaml` 中的 `/friend/ai/**` 路由转发。
+- `oj-ai-service` 当前作为独立 Spring Boot 3.5 + Spring AI 服务运行，端口为 `19110`。
+- 本地联调通过 Nacos 配置中心维护 `oj-gateway-local.yaml` 路由，网关将 `/system/ai/**` 和 `/friend/ai/**` 转发到 `oj-ai-service`。
+- AI 路由必须放在 `/system/**` 和 `/friend/**` 通用路由前面，否则会被主业务服务提前匹配。
 - `oj-friend-local.yaml` 的 `oj.ai.internal-token` 必须和 `oj-ai-service` 本地配置中的 `oj.ai.context.internal-token` 保持一致。
 - 修改 Nacos 配置后，建议重启对应本地服务，避免仍在使用旧配置快照。

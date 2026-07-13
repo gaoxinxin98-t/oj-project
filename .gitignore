@@ -34,6 +34,12 @@ dist
 # local env files
 .env.local
 .env.*.local
+bite-oj/oj-ai-service/src/main/resources/application-local.yml
+bite-oj/oj-ai-service/application-local.yml
+.m2-build/
+.npm-cache/
+bite-oj/settings-file-repo.xml
+bite-oj/settings-offline.xml
 
 # Log files
 npm-debug.log*

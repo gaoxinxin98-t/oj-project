@@ -40,6 +40,18 @@
               </el-icon>
               <span>竞赛管理</span>
             </el-menu-item>
+            <el-menu-item index="/oj/layout/aiLog">
+              <el-icon>
+                <DataAnalysis />
+              </el-icon>
+              <span>AI日志</span>
+            </el-menu-item>
+            <el-menu-item index="/oj/layout/aiKnowledge">
+              <el-icon>
+                <Collection />
+              </el-icon>
+              <span>AI知识库</span>
+            </el-menu-item>
           </el-menu>
         </el-aside>
       </div>
@@ -53,7 +65,9 @@
 
 <script setup>
 import {
+  Collection,
   Management,
+  DataAnalysis,
   ArrowDownBold,
   Lock,
   SwitchButton

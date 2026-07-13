@@ -4,19 +4,32 @@ server:
 spring:
   application:
     name: oj-ai-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  config:
+    import:
+      - optional:classpath:application-local.yml
+      - optional:file:./application-local.yml
   data:
     redis:
-      host: 182.92.63.110
+      host: ${OJ_REDIS_HOST:127.0.0.1}
       port: 6379
-      password: 123456
+      password: ${OJ_REDIS_PASSWORD:}
       database: 0
+      client-type: jedis
   ai:
     deepseek:
-      api-key: ${OJ_AI_API_KEY:sk-9c62e86463e846b0939b2665d6e8e436}
+      api-key: ${OJ_AI_API_KEY:local-placeholder-api-key}
       base-url: ${OJ_AI_BASE_URL:https://api.deepseek.com}
       chat:
         options:
           model: ${OJ_AI_MODEL:deepseek-chat}
+    vectorstore:
+      type: ${OJ_AI_VECTORSTORE_TYPE:none}
+      redis:
+        initialize-schema: ${OJ_AI_RAG_REDIS_INITIALIZE_SCHEMA:false}
+        index-name: ${OJ_AI_RAG_REDIS_INDEX:bitoj_ai_knowledge}
+        prefix: ${OJ_AI_RAG_REDIS_PREFIX:bitoj_ai_knowledge:}
 
 management:
   endpoints:
@@ -28,6 +41,7 @@ oj:
   ai:
     enabled: true
     user-enabled: true
+    admin-enabled: true
     exam-enabled: false
     provider: deepseek
     model: ${OJ_AI_MODEL:deepseek-chat}
@@ -35,7 +49,7 @@ oj:
     max-input-code-length: 12000
     context:
       friend-base-url: ${OJ_FRIEND_BASE_URL:http://127.0.0.1:19090/friend}
-      internal-token: ${OJ_AI_INTERNAL_TOKEN:springai-local-token-2026}
+      internal-token: ${OJ_AI_INTERNAL_TOKEN:local-dev-internal-token}
     rate-limit:
       enabled: ${OJ_AI_RATE_LIMIT_ENABLED:false}
       user-per-minute: 5
@@ -44,6 +58,15 @@ oj:
       jdbc:
         enabled: ${OJ_AI_LOG_JDBC_ENABLED:true}
         driver-class-name: ${OJ_AI_LOG_DB_DRIVER:com.mysql.cj.jdbc.Driver}
-        url: ${OJ_AI_LOG_DB_URL:jdbc:mysql://182.92.63.110:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai}
-        username: ${OJ_AI_LOG_DB_USERNAME:ojtest}
-        password: 1396778Tyj@
+        url: ${OJ_AI_LOG_DB_URL:jdbc:mysql://127.0.0.1:3306/bitoj?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai}
+        username: ${OJ_AI_LOG_DB_USERNAME:root}
+        password: ${OJ_AI_LOG_DB_PASSWORD:}
+    rag:
+      enabled: ${OJ_AI_RAG_ENABLED:false}
+      redis-stack:
+        enabled: ${OJ_AI_RAG_REDIS_STACK_ENABLED:false}
+        index-name: ${OJ_AI_RAG_REDIS_INDEX:bitoj_ai_knowledge}
+        top-k: ${OJ_AI_RAG_TOP_K:3}
+        similarity-threshold: ${OJ_AI_RAG_SIMILARITY_THRESHOLD:0.65}
+        chunk-size: ${OJ_AI_RAG_CHUNK_SIZE:1200}
+        chunk-overlap: ${OJ_AI_RAG_CHUNK_OVERLAP:120}

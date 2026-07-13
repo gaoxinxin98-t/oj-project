@@ -114,7 +114,7 @@ import router from "@/router"
 import { examNextQuestionService, examPreQuestionService, getExamFirstQuestionService } from "@/apis/exam"
 import { ElMessage } from "element-plus"
 import { userSubmitService } from "@/apis/user"
-import { analyzeSubmissionService, explainQuestionService, hintQuestionService } from "@/apis/ai"
+import { analyzeSubmissionService, explainQuestionService, hintQuestionService, streamAnalyzeSubmissionService, streamExplainQuestionService } from "@/apis/ai"
 
 function goBack() {
   router.go(-1);
@@ -228,6 +228,7 @@ function openAiExplain() {
   aiAssistantRef.value.open({
     title: "AI解释",
     request: () => explainQuestionService(questionId, examId),
+    stream: (onChunk, signal) => streamExplainQuestionService(questionId, examId, onChunk, signal),
   })
 }
 
@@ -248,6 +249,7 @@ function openAiAnalyze() {
   aiAssistantRef.value.open({
     title: "AI错误分析",
     request: () => analyzeSubmissionService(questionId, userQuestionResultVO.value.submitId),
+    stream: (onChunk, signal) => streamAnalyzeSubmissionService(questionId, userQuestionResultVO.value.submitId, onChunk, signal),
   })
 }
 

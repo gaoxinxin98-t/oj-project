@@ -37,6 +37,16 @@ const router = createRouter({
           path: 'cuser',
           name: 'cuser',
           component: () => import('@/views/Cuser.vue')
+        },
+        {
+          path: 'aiLog',
+          name: 'aiLog',
+          component: () => import('@/views/AiLog.vue')
+        },
+        {
+          path: 'aiKnowledge',
+          name: 'aiKnowledge',
+          component: () => import('@/views/AiKnowledge.vue')
         }
       ]
     }

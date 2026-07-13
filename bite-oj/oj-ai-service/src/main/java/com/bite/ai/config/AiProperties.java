@@ -9,6 +9,8 @@ public class AiProperties {
 
     private boolean userEnabled = true;
 
+    private boolean adminEnabled = true;
+
     private boolean examEnabled = false;
 
     private String provider = "deepseek";
@@ -25,6 +27,8 @@ public class AiProperties {
 
     private Log log = new Log();
 
+    private Rag rag = new Rag();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -39,6 +43,14 @@ public class AiProperties {
 
     public void setUserEnabled(boolean userEnabled) {
         this.userEnabled = userEnabled;
+    }
+
+    public boolean isAdminEnabled() {
+        return adminEnabled;
+    }
+
+    public void setAdminEnabled(boolean adminEnabled) {
+        this.adminEnabled = adminEnabled;
     }
 
     public boolean isExamEnabled() {
@@ -103,6 +115,14 @@ public class AiProperties {
 
     public void setLog(Log log) {
         this.log = log;
+    }
+
+    public Rag getRag() {
+        return rag;
+    }
+
+    public void setRag(Rag rag) {
+        this.rag = rag;
     }
 
     public static class Context {
@@ -220,6 +240,90 @@ public class AiProperties {
 
         public void setPassword(String password) {
             this.password = password;
+        }
+    }
+
+    public static class Rag {
+        private boolean enabled = false;
+
+        private RedisStack redisStack = new RedisStack();
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public RedisStack getRedisStack() {
+            return redisStack;
+        }
+
+        public void setRedisStack(RedisStack redisStack) {
+            this.redisStack = redisStack;
+        }
+    }
+
+    public static class RedisStack {
+        private boolean enabled = false;
+
+        private String indexName = "bitoj_ai_knowledge";
+
+        private int topK = 3;
+
+        private double similarityThreshold = 0.65;
+
+        private int chunkSize = 1200;
+
+        private int chunkOverlap = 120;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getIndexName() {
+            return indexName;
+        }
+
+        public void setIndexName(String indexName) {
+            this.indexName = indexName;
+        }
+
+        public int getTopK() {
+            return topK;
+        }
+
+        public void setTopK(int topK) {
+            this.topK = topK;
+        }
+
+        public double getSimilarityThreshold() {
+            return similarityThreshold;
+        }
+
+        public void setSimilarityThreshold(double similarityThreshold) {
+            this.similarityThreshold = similarityThreshold;
+        }
+
+        public int getChunkSize() {
+            return chunkSize;
+        }
+
+        public void setChunkSize(int chunkSize) {
+            this.chunkSize = chunkSize;
+        }
+
+        public int getChunkOverlap() {
+            return chunkOverlap;
+        }
+
+        public void setChunkOverlap(int chunkOverlap) {
+            this.chunkOverlap = chunkOverlap;
         }
     }
 }
